@@ -2291,7 +2291,7 @@ export interface components {
     BackgroundPlace: {
       /** @description What to call the place in a picture's prompt: its full label as picked on the settings page ("London, England, United Kingdom"), else its name. */
       name: string;
-      /** @description Its two-letter country code ("GB"), or null when Open-Meteo gave it none (its key's country is xx). */
+      /** @description Its two-letter country code ("GB"), or null when Open-Meteo gave none (its key has xx). */
       country: string | null;
       /** @description The postcodes of the notice boards of the touchscreens showing the place, in the broker's canonical form ("SE17 3LL"), sorted; empty when none has one. Never logged. */
       postcodes: string[];

@@ -6287,7 +6287,7 @@
         "country": {
           "type": ["string", "null"],
           "pattern": "^[A-Z]{2}$",
-          "description": "Its two-letter country code (\"GB\"), or null when Open-Meteo gave it none (its key's country is xx)."
+          "description": "Its two-letter country code (\"GB\"), or null when Open-Meteo gave none (its key has xx)."
         },
         "postcodes": {
           "type": "array",

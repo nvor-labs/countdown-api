@@ -172,7 +172,7 @@ class BackgroundPlace(BaseModel):
         ),
     )
     country: Annotated[str, Field(pattern="^[A-Z]{2}$")] | None = Field(
-        description='Its two-letter country code ("GB"), or null when Open-Meteo gave it none (its key\'s country is xx).',
+        description='Its two-letter country code ("GB"), or null when Open-Meteo gave none (its key has xx).',
     )
     postcodes: list[Annotated[str, Field(min_length=1)]] = Field(
         description=(

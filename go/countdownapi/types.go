@@ -1214,7 +1214,7 @@ type BackgroundPhase string
 
 // BackgroundPlace The value of v1:background-place:<weather key>: a place the paired touchscreens show, as the background provider needs it.
 type BackgroundPlace struct {
-	// Country Its two-letter country code ("GB"), or null when Open-Meteo gave it none (its key's country is xx).
+	// Country Its two-letter country code ("GB"), or null when Open-Meteo gave none (its key has xx).
 	Country *string `json:"country"`
 
 	// Name What to call the place in a picture's prompt: its full label as picked on the settings page ("London, England, United Kingdom"), else its name.
