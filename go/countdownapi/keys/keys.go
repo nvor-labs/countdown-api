@@ -27,8 +27,8 @@ const (
 	// SourceEntur is entur: Entur NSR stop ids (NSR:StopPlace:58381, NSR:Quay:7333).
 	SourceEntur Source = "entur"
 	// SourceWeather is weather: Weather keys (WeatherKey): the place picked on the settings page by name, country and
-	// Open-Meteo id (london-gb-2643743), or the slug of a typed location (london). The members are the <key> of
-	// v1:weather:<key>, and a screen's config carries its own as weather.key.
+	// Open-Meteo id (london-gb-2643743). The members are the <key> of v1:weather:<key>, and a screen's config carries
+	// its own as weather.key.
 	SourceWeather Source = "weather"
 	// SourceGlow is glow: Device ids with a Glowmarkt account the broker's glow provider signs in with.
 	SourceGlow Source = "glow"
@@ -677,15 +677,14 @@ const BankHolidaysTTL = 604800 * time.Second
 // Where a postcode is: postcodes.io's answer for a UK postcode, Kartverket's address search's for a Norwegian one (four
 // digits), and a ZIP code lookup's for a US ZIP code (five digits), each kept to the fields the notice board uses, so
 // one shape serves every country. A postcode none of them knows is written too, as not found, so a board can say so
-// rather than wait for a place that will never come. A postcode district's key (v1:location:SE17) holds the district's
-// centre. Its TTL is a week, renewed each time it's asked about, so a postcode that leaves the set is kept a while in
-// case it comes back.
+// rather than wait for a place that will never come. Its TTL is a week, renewed each time it's asked about, so a
+// postcode that leaves the set is kept a while in case it comes back.
 //
 // A Redis string of countdownapi.StoredLocation (json), with a TTL of 604800 s.
 //
-// Written by countdown's locations provider, for every postcode in v1:sub:postcode and every weather key that's a typed
-// UK postcode's slug, asked about again once a day. Read by the notice board and countdown's providers of notices about
-// a place, and the broker's getNotices (for MetAlerts' place).
+// Written by countdown's locations provider, for every postcode in v1:sub:postcode, asked about again once a day. Read
+// by the notice board and countdown's providers of notices about a place, and the broker's getNotices (for MetAlerts'
+// place).
 //
 // Example: src/countdown_api/fixtures, location.json, location_us.json.
 func Location(postcode string) string {

@@ -1197,7 +1197,7 @@ export interface components {
     AlbumArt: string;
     /** @description Seconds, as decimal text (what SET of an integer stores). */
     Pace: string;
-    /** @description A weather key. For a place picked on the settings page it is the slug of its name, its country (xx for none) and its Open-Meteo id, or just the country and id for a name with no Latin letters; for a typed location, that text's slug. weather_keys.json has examples. */
+    /** @description A weather key: the place picked on the settings page from the place search, as <slug of its name>-<two-letter country>-<Open-Meteo (GeoNames) id> ("london-gb-2643743"), its country xx when Open-Meteo gave none, or just the country and id for a name with no Latin letters ("jp-1850147"). A screen with no place picked has no weather key, so there is never one made from typed text. weather_keys.json has examples. */
     WeatherKey: string;
     /** @description A config's version, as an HTTP ETag (quoted): it changes whenever anything in the config does, and only then. getConfig answers it, and a save sends it back as If-Match. */
     ConfigVersion: string;
@@ -2289,9 +2289,9 @@ export interface components {
     };
     /** @description The value of v1:background-place:<weather key>: a place the paired touchscreens show, as the background provider needs it. */
     BackgroundPlace: {
-      /** @description What to call the place in a picture's prompt: its full label as picked on the settings page ("London, England, United Kingdom"), else its name, else the location as typed. */
+      /** @description What to call the place in a picture's prompt: its full label as picked on the settings page ("London, England, United Kingdom"), else its name. */
       name: string;
-      /** @description Its two-letter country code ("GB"), or null when it has none (a typed location, not yet placed). */
+      /** @description Its two-letter country code ("GB"), or null when Open-Meteo gave it none (its key's country is xx). */
       country: string | null;
       /** @description The postcodes of the notice boards of the touchscreens showing the place, in the broker's canonical form ("SE17 3LL"), sorted; empty when none has one. Never logged. */
       postcodes: string[];
@@ -2343,7 +2343,7 @@ export interface components {
     StoredLocation: {
       /** Format: date-time */
       fetched_at: string;
-      /** @description As v1:sub:postcode has it ("SE17 3LL", "0150"); for a weather key's, the postcode or district it stands for ("SE17"). */
+      /** @description As v1:sub:postcode has it ("SE17 3LL", "0150", "10036"). */
       postcode: string;
       /** @description False for a postcode that doesn't exist (a typo, or one that's been terminated). */
       found: boolean;
