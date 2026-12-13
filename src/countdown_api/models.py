@@ -168,11 +168,11 @@ class BackgroundPlace(BaseModel):
     name: Annotated[str, Field(min_length=1)] = Field(
         description=(
             "What to call the place in a picture's prompt: its full label as picked on the settings page (\"London, "
-            'England, United Kingdom"), else its name, else the location as typed.'
+            'England, United Kingdom"), else its name.'
         ),
     )
     country: Annotated[str, Field(pattern="^[A-Z]{2}$")] | None = Field(
-        description='Its two-letter country code ("GB"), or null when it has none (a typed location, not yet placed).',
+        description='Its two-letter country code ("GB"), or null when Open-Meteo gave none (its key has xx).',
     )
     postcodes: list[Annotated[str, Field(min_length=1)]] = Field(
         description=(
@@ -526,10 +526,12 @@ class NoticeBoard(BaseModel):
     )
 
 
-WeatherKey = Annotated[str, Field(pattern="^[^\\s:]+$")]
-"""A weather key. For a place picked on the settings page it is the slug of its name, its country (xx
-for none) and its Open-Meteo id, or just the country and id for a name with no Latin letters; for a
-typed location, that text's slug. weather_keys.json has examples.
+WeatherKey = Annotated[str, Field(pattern="^(?:[a-z0-9]+-)*[a-z]{2}-[0-9]+$")]
+"""A weather key: the place picked on the settings page from the place search, as <slug of its
+name>-<two-letter country>-<Open-Meteo (GeoNames) id> ("london-gb-2643743"), its country xx when
+Open-Meteo gave none, or just the country and id for a name with no Latin letters ("jp-1850147"). A
+screen with no place picked has no weather key, so there is never one made from typed text.
+weather_keys.json has examples.
 """
 
 
@@ -2549,12 +2551,7 @@ class StoredLocation(BaseModel):
     """
 
     fetched_at: datetime
-    postcode: str = Field(
-        description=(
-            'As v1:sub:postcode has it ("SE17 3LL", "0150"); for a weather key\'s, the postcode or district it stands '
-            'for ("SE17").'
-        ),
-    )
+    postcode: str = Field(description='As v1:sub:postcode has it ("SE17 3LL", "0150", "10036").')
     found: bool = Field(description="False for a postcode that doesn't exist (a typo, or one that's been terminated).")
     location: Postcode | None = Field(default=None, description="Where it is; null when it wasn't found.")
 

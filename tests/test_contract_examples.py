@@ -196,6 +196,12 @@ def test_weather_keys_are_weather_keys() -> None:
     example = fixtures.load("weather_keys.json")
     for case in example["keys"]:
         check("WeatherKey", case["key"])
+        assert case["key"].endswith(f"-{case['place_id']}")
+    # Only a picked place has a key: never the slug of typed text, which could be a postcode.
+    jsonschema = pytest.importorskip("jsonschema")
+    for bad in ("london", "st-albans", "sw1a-1aa", "oslo-0150", "0150", "東京", "London-GB-2643743", "london-gb-"):
+        with pytest.raises(jsonschema.ValidationError):
+            check_schema("WeatherKey", bad)
     # The configs' own keys are among them, or the screens' subscriptions wouldn't be what their configs read.
     configs = {CONFIG["value"]["weather"]["key"], PAIRING["value"]["weather"]["key"]}
     assert configs <= set(fixtures.load("subscriptions.json")["sets"][keys.subscription(keys.WEATHER)])
@@ -863,8 +869,8 @@ def test_a_background_place_is_a_touchscreens_place_beside_its_subscription() ->
     place = check("BackgroundPlace", example["value"])
     assert place.country == touchscreen["notice_board"]["country"]
     assert place.postcodes == [touchscreen["notice_board"]["postcode"]]
-    # A typed location that isn't placed yet has no country.
-    assert check("BackgroundPlace", {"name": "london", "country": None, "postcodes": []}).country is None
+    # A place Open-Meteo gave no country (its key's is xx) has none.
+    assert check("BackgroundPlace", {"name": "Atlantis", "country": None, "postcodes": []}).country is None
     with pytest.raises(ValidationError):
         check_model("BackgroundPlace", {"name": "London"})
 
