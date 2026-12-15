@@ -1155,6 +1155,13 @@ export interface components {
       github?: Record<string, never> | null;
       plans?: Record<string, never>[];
     };
+    /** @description The value of v1:github-etag:<digest>: a GitHub API answer the developer provider cached, with the ETag GitHub gave it. */
+    GitHubEtag: {
+      /** @description The answer's ETag header, as GitHub sent it (W/"..." or "..."), to send back as If-None-Match. */
+      etag: string;
+      /** @description The answer's body, as text: JSON, or a file's own text where the raw file was asked for (a workflow file). */
+      text: string;
+    };
     /**
      * @description Where a delivery is, normalised from Parcel's status codes by the provider; nothing downstream sees those codes. `ordered` is a delivery the carrier hasn't collected, `exception` one that needs the owner's attention (failed attempt, held, returned) and `unknown` a code the provider has no mapping for.
      * @enum {string}
@@ -2879,6 +2886,7 @@ export type StoredTop = components["schemas"]["StoredTop"];
 export type MusicTopLists = components["schemas"]["MusicTopLists"];
 export type MusicTopRange = components["schemas"]["MusicTopRange"];
 export type StoredDeveloper = components["schemas"]["StoredDeveloper"];
+export type GitHubEtag = components["schemas"]["GitHubEtag"];
 export type ParcelStatus = components["schemas"]["ParcelStatus"];
 export type Parcel = components["schemas"]["Parcel"];
 export type ParcelList = components["schemas"]["ParcelList"];

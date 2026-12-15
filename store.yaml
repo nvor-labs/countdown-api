@@ -250,6 +250,27 @@ keys:
     read_by: the developer panel
     examples: [developer.json]
     description: A device's developer panel data (GitHub summary and AI plans).
+  github_etag:
+    pattern: "v1:github-etag:{digest}"
+    params:
+      digest: >-
+        the SHA-256, in lower-case hex, of the request's identity: the JSON of the SHA-256 of the owner's GitHub token,
+        the API path, its query parameters and whether the raw file was asked for. So one owner's answers are never
+        another's, and no key names a token, a repository or a path.
+    redis: string
+    value: GitHubEtag
+    encoding: json
+    ttl_s: 3600
+    ttl: >-
+      set when GitHub answers with an ETag; a 304 doesn't renew it, so an unchanged answer is fetched whole again
+      about once an hour.
+    owner: countdown
+    written_by: countdown's developer provider, for each GitHub API request it makes for a device in v1:sub:developer
+    read_by: countdown's developer provider, before making the same request again
+    description: >-
+      The developer provider's cache of GitHub's answers, by request: the ETag and the text of the last answer. The
+      next same request sends the ETag as If-None-Match, and a 304 (which doesn't count against GitHub's rate limit)
+      reuses the cached text. A missing key means the request is made in full.
   parcels:
     pattern: "v1:parcels:{device_id}"
     params:
@@ -3666,6 +3687,22 @@ $defs:
           type: object
     required:
     - fetched_at
+    type: object
+  GitHubEtag:
+    description: >-
+      The value of v1:github-etag:<digest>: a GitHub API answer the developer provider cached, with the ETag GitHub
+      gave it.
+    properties:
+      etag:
+        type: string
+        description: The answer's ETag header, as GitHub sent it (W/"..." or "..."), to send back as If-None-Match.
+      text:
+        type: string
+        description: >-
+          The answer's body, as text: JSON, or a file's own text where the raw file was asked for (a workflow file).
+    required:
+    - etag
+    - text
     type: object
   ParcelStatus:
     enum:

@@ -32,6 +32,7 @@ call for the devices to fetch for and their tokens, which no device calls.
 | `v1:spotify-top:<device id>` | string, JSON | `StoredTop` | 7,200 s | the broker's music provider | the Spotify area |
 | `v1:art:<sha1 of the URL>` | string, bytes | `AlbumArt` | 300 s | the broker's music provider | the Spotify area |
 | `v1:developer:<device id>` | string, JSON | `StoredDeveloper` | 900 s | the broker's developer provider | the developer panel |
+| `v1:github-etag:<sha256 of the request>` | string, JSON | `GitHubEtag` | 3,600 s | countdown's developer provider | countdown's developer provider |
 | `v1:parcels:<device id>` | string, JSON | `ParcelList` | 43,200 s | the broker's parcel provider | the parcels panel and notices, the broker's `getNotices` |
 | `v1:parcels-status:<device id>` | string | `ParcelsLinkStatus` | 86,400 s | the broker's parcel provider | the broker |
 | `v1:podcasts:<device id>` | string, JSON | `StoredPodcasts` | 21,600 s | the broker's NRK provider | the broker's `getPodcasts` and getFeed |
@@ -71,7 +72,9 @@ renderer reads those with its own models of the service's answers; so are TfL's 
 its situations, MET Norway's in its warnings, and Open-Meteo's forecast in the weather. A `<place>` is a postcode without its space, in capitals (`SE173LL`; a US ZIP code is its five digits, `10036`): the key
 builders take the postcode as the broker writes it (`SE17 3LL`) and make the place themselves. Keys only one side
 uses (the render lease, countdown's TfL timetables and notices' short forms, and the channel the locations provider
-nudges its readers on) aren't here: they are that side's own, until the other side reads them too.
+nudges its readers on) aren't here: they are that side's own, until the other side reads them too. The developer
+provider's GitHub ETag cache (`v1:github-etag:*`) is the exception: only countdown uses it, but it is here so that
+every key the developer provider writes has its layout, its TTL and its owner in the contract, beside the panel's own.
 
 The enqueue script, [`lua/enqueue.lua`](lua/enqueue.lua), is the one way anything queues a render: `SET` the queued
 flag `NX` with its TTL, and only if that set it, `LPUSH` the device id. Every consumer runs it from here, byte for byte, so
