@@ -1,6 +1,6 @@
 name: Pages
 
-# Publishes the project's GitHub Pages site, https://nvorkinn.github.io/countdown-api/, on every push to main. The
+# Publishes the project's GitHub Pages site, https://nvor-labs.github.io/countdown-api/, on every push to main. The
 # site is one page, the reference: main's store.yaml as an OpenAPI document (`generate.py --openapi`), shown with
 # Scalar (scripts/reference.html).
 #

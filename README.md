@@ -330,7 +330,7 @@ repository's main. Because of the latter, **change the contract additively**: a 
 or example is safe; removing or tightening one needs every consumer to have stopped using it first, which means a
 later PR here.
 
-The schema reference is at https://nvorkinn.github.io/countdown-api/: the keys, the sources, the scripts and every
+The schema reference is at https://nvor-labs.github.io/countdown-api/: the keys, the sources, the scripts and every
 schema, shown with [Scalar](https://scalar.com). The Pages workflow publishes it on every push to main, so it is
 main's contract. Every push to main also sends a `countdown-api-main`
 [repository_dispatch](.github/workflows/dispatch-submodule-bumps.yml) to countdown, countdown-server, the-max-mix
