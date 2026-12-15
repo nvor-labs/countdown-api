@@ -95,7 +95,7 @@ def test_go_keys_are_the_python_keys(go: str) -> None:  # noqa: ARG001 -- needs 
     entries = "".join(f"\t\t{json.dumps(label)}: {value},\n" for label, value in go_values.items())
     main = (
         "package main\n\n"
-        'import (\n\t"encoding/json"\n\t"os"\n\n\t"github.com/nvorkinn/countdown-api/go/countdownapi/keys"\n)\n\n'
+        'import (\n\t"encoding/json"\n\t"os"\n\n\t"github.com/nvor-labs/countdown-api/go/countdownapi/keys"\n)\n\n'
         f"func main() {{\n\tvalues := map[string]any{{\n{entries}\t}}\n"
         "\tif err := json.NewEncoder(os.Stdout).Encode(values); err != nil {\n\t\tpanic(err)\n\t}\n}\n"
     )
@@ -110,7 +110,7 @@ def test_a_go_key_is_the_one_its_example_names(go: str) -> None:  # noqa: ARG001
     position = fixtures.load("device_bikes.json")["devices"][0]["bikes_config"]["position"]
     member = f"{position['latitude']:.4f},{position['longitude']:.4f}"
     main = (
-        'package main\n\nimport (\n\t"fmt"\n\n\t"github.com/nvorkinn/countdown-api/go/countdownapi/keys"\n)\n\n'
+        'package main\n\nimport (\n\t"fmt"\n\n\t"github.com/nvor-labs/countdown-api/go/countdownapi/keys"\n)\n\n'
         f"func main() {{\n\tfmt.Print(keys.Bikes({json.dumps(member)}))\n}}\n"
     )
     program = build_go("bikes", {"main.go": main})

@@ -2,7 +2,7 @@
 // dependency (`go get -tool`): generate.py runs it as `go tool oapi-codegen`. What it writes needs oapi-codegen's
 // runtime. Renovate bumps both, and Regenerate rewrites go/countdownapi when it does.
 
-module github.com/nvorkinn/countdown-api
+module github.com/nvor-labs/countdown-api
 
 go 1.26.0
 

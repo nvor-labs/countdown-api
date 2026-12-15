@@ -89,7 +89,7 @@ def go_checker() -> Path | None:
     entries = "".join(f'\t"{key}": func() any {{ return new(api.{name}) }},\n' for key, name in lowered.items())
     schemas = (
         "//go:build countdownapi_check\n\npackage main\n\n"
-        'import api "github.com/nvorkinn/countdown-api/go/countdownapi"\n\n'
+        'import api "github.com/nvor-labs/countdown-api/go/countdownapi"\n\n'
         f"var schemas = map[string]func() any{{\n{entries}}}\n"
     )
     main = (ROOT / "tests" / "go" / "main.go").read_text("utf-8")

@@ -38,7 +38,7 @@ from the templates in templates/cpp, for the routes CPP_OPERATIONS names:
 - json.h: what they write JSON with.
 
 And, in go/countdownapi, for a consumer written in Go, the Go package `countdownapi`
-(github.com/nvorkinn/countdown-api/go/countdownapi), written by oapi-codegen (go.mod pins it as a tool, `go tool
+(github.com/nvor-labs/countdown-api/go/countdownapi), written by oapi-codegen (go.mod pins it as a tool, `go tool
 oapi-codegen`) from the same OpenAPI document as the models and store.d.ts:
 
 - types.go: a Go type per schema, with `json` tags of the schema's names, and the routes' parameters and bodies.
