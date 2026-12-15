@@ -8,6 +8,7 @@ package countdownapi
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/oapi-codegen/runtime"
@@ -356,6 +357,24 @@ func (e FrameLogEntryLevel) Valid() bool {
 	case FrameLogEntryLevelInfo:
 		return true
 	case FrameLogEntryLevelWarn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InternalMusicService.
+const (
+	InternalMusicServiceAppleMusic InternalMusicService = "apple_music"
+	InternalMusicServiceSpotify    InternalMusicService = "spotify"
+)
+
+// Valid indicates whether the value is a known member of the InternalMusicService enum.
+func (e InternalMusicService) Valid() bool {
+	switch e {
+	case InternalMusicServiceAppleMusic:
+		return true
+	case InternalMusicServiceSpotify:
 		return true
 	default:
 		return false
@@ -1800,6 +1819,171 @@ type Glowmarkt struct {
 // GlowmarktReadings Glowmarkt's answer to GET /resource/<id>/readings, as it gave it: its `data` is [Unix seconds, kWh] pairs. The renderer reads it with its own model of Glowmarkt's answer.
 type GlowmarktReadings = map[string]any
 
+// InternalAppleMusicPlays What logAppleMusicPlays is sent.
+type InternalAppleMusicPlays struct {
+	// Songs Apple's recently played tracks, newest first, as it answered them; empty when it answered none.
+	Songs []InternalAppleMusicSong `json:"songs"`
+
+	// Top Whether to answer the top lists too; they're wanted every half hour, not every read.
+	Top *bool `json:"top,omitempty"`
+}
+
+// InternalAppleMusicSong One of Apple's song resources, as /me/recent/played/tracks answers it: its `id`, and its `attributes` (what the top lists name it by and show it with), the rest as Apple has it (its `type`, `href`), which the broker ignores.
+type InternalAppleMusicSong struct {
+	Attributes           *map[string]any `json:"attributes,omitempty"`
+	ID                   string          `json:"id"`
+	AdditionalProperties map[string]any  `json:"-"`
+}
+
+// InternalAppleMusicTokens The tokens Apple Music's web API takes for the screen's owner (getAppleMusicTokens).
+type InternalAppleMusicTokens struct {
+	// DeveloperToken A MusicKit developer token (a JWT), signed by the broker, sent as Authorization Bearer.
+	DeveloperToken string `json:"developer_token"`
+
+	// UserToken The owner's Music User Token, sent as Music-User-Token. Never logged.
+	UserToken string `json:"user_token"`
+}
+
+// InternalAppleMusicTop What logAppleMusicPlays answers.
+type InternalAppleMusicTop struct {
+	// Top The owner's top tracks and artists counted from their play log, by Spotify's time range ("long_term", "short_term"), five of each, as v1:spotify-top's `apple_music` holds them; null when `top` was false.
+	Top *MusicTopLists `json:"top"`
+}
+
+// InternalBikesMapPositions The positions to keep a bikes map for (listBikesMapPositions), each a member of v1:sub:bikes.
+type InternalBikesMapPositions struct {
+	// Positions Each as v1:sub:bikes has it, latitude and longitude rounded to 4 decimal places and joined by a comma ("40.7580,-73.9855"), in order. Never logged.
+	Positions []string `json:"positions"`
+}
+
+// InternalDeveloperTarget A device with the developer panel on, and its owner's GitHub token.
+type InternalDeveloperTarget struct {
+	// DeviceID A device's id, 12 hex digits (six random bytes), as the broker registered it.
+	DeviceID DeviceID `json:"device_id"`
+
+	// GithubToken The owner's GitHub token, decrypted; null when they gave none. Never logged.
+	GithubToken *string `json:"github_token"`
+}
+
+// InternalDeveloperTargets The devices the developer provider fetches for (listDeveloperTargets).
+type InternalDeveloperTargets struct {
+	// Targets By device id.
+	Targets []InternalDeveloperTarget `json:"targets"`
+}
+
+// InternalError What the internal API answers with a refusal: what went wrong, as a code for the provider to act on (`unauthorized`, `not_linked`, `not_configured`, `bad_request`, `nrk_unavailable`, `spotify_unavailable`), or, for a music route's 400, a sentence saying which field is wrong. Each route's responses say which it answers. Never a token, a key or anything the request sent.
+type InternalError struct {
+	Error string `json:"error"`
+}
+
+// InternalGlowTarget A device showing energy, and its owner's Glowmarkt account.
+type InternalGlowTarget struct {
+	// DeviceID A device's id, 12 hex digits (six random bytes), as the broker registered it.
+	DeviceID DeviceID `json:"device_id"`
+
+	// Password The account's password, decrypted. Never logged.
+	Password string `json:"password"`
+
+	// Timezone The IANA time zone the screen goes by (Europe/London), which the readings are asked for in (StoredEnergy's zone).
+	Timezone string `json:"timezone"`
+
+	// Username The account's username (an email address). Never logged.
+	Username string `json:"username"`
+}
+
+// InternalGlowTargets The Glowmarkt accounts the glow provider fetches energy readings with (listGlowTargets).
+type InternalGlowTargets struct {
+	// Targets By device id.
+	Targets []InternalGlowTarget `json:"targets"`
+}
+
+// InternalMusicService A music service a screen shows, as the music provider fetches it.
+type InternalMusicService string
+
+// InternalMusicTarget A screen with music on, and which services to fetch for it.
+type InternalMusicTarget struct {
+	// DeviceID A device's id, 12 hex digits (six random bytes), as the broker registered it.
+	DeviceID DeviceID `json:"device_id"`
+
+	// Services `spotify` when it's switched on and linked, `apple_music` when it's switched on (connected or not), in that order.
+	Services []InternalMusicService `json:"services"`
+}
+
+// InternalMusicTargets The screens the music provider fetches for (listMusicTargets).
+type InternalMusicTargets struct {
+	// Targets By device id.
+	Targets []InternalMusicTarget `json:"targets"`
+}
+
+// InternalNrkTarget A touchscreen with podcasts on whose owner has NRK linked.
+type InternalNrkTarget struct {
+	// DeviceID A device's id, 12 hex digits (six random bytes), as the broker registered it.
+	DeviceID DeviceID `json:"device_id"`
+
+	// OwnerID Its owner's id, which getNrkToken takes. An owner's touchscreens share it.
+	OwnerID string `json:"owner_id"`
+
+	// Pinned The shows pinned to it, in its owner's order (TouchscreenPodcasts' pinned); empty for none.
+	Pinned []NrkPodcastID `json:"pinned"`
+}
+
+// InternalNrkTargets The touchscreens the NRK provider reads podcasts for (listNrkTargets).
+type InternalNrkTargets struct {
+	// Targets By device id.
+	Targets []InternalNrkTarget `json:"targets"`
+}
+
+// InternalNrkToken An access token for an owner's NRK (getNrkToken). The session's cookies, which renew it, aren't here.
+type InternalNrkToken struct {
+	// AccessToken The token, sent to NRK as Authorization Bearer. Never logged.
+	AccessToken string `json:"access_token"`
+
+	// NrkUserID The owner's id at NRK, which its personal routes (favourites, progress) take. Never logged.
+	NrkUserID string `json:"nrk_user_id"`
+}
+
+// InternalNrkTokenRequest What getNrkToken may be asked; the whole body may be left out.
+type InternalNrkTokenRequest struct {
+	// Renew Renew it even if it isn't about to expire, as NRK refused the last one.
+	Renew *bool `json:"renew,omitempty"`
+}
+
+// InternalParcelTarget A screen showing parcels, its owner's Parcel API key, and which parcels it shows.
+type InternalParcelTarget struct {
+	// APIKey The owner's Parcel API key, decrypted. Never logged.
+	APIKey string `json:"api_key"`
+
+	// DaysAhead Which dated parcels show, by the day they're due, as the config's Parcels has it: today (0), by tomorrow (1), by the day after (2), or any day (null).
+	DaysAhead *int `json:"days_ahead"`
+
+	// DeviceID A device's id, 12 hex digits (six random bytes), as the broker registered it.
+	DeviceID DeviceID `json:"device_id"`
+
+	// KeptHours How many hours a parcel seen delivered stays (0, not kept), as the config's Parcels has it.
+	KeptHours int `json:"kept_hours"`
+
+	// Timezone The IANA time zone the screen goes by (Europe/London): its postcode's, else its first stop's, else London's; what "today" is for `days_ahead`.
+	Timezone string `json:"timezone"`
+}
+
+// InternalParcelTargets The screens the parcel provider polls Parcel for (listParcelTargets).
+type InternalParcelTargets struct {
+	// Targets By device id.
+	Targets []InternalParcelTarget `json:"targets"`
+}
+
+// InternalSpotifyToken An access token for the screen's owner's Spotify (getSpotifyProviderToken), without its refresh token, which never leaves the broker.
+type InternalSpotifyToken struct {
+	// AccessToken The token, sent to Spotify as Authorization Bearer. Never logged.
+	AccessToken string `json:"access_token"`
+}
+
+// InternalSpotifyTokenRequest What getSpotifyProviderToken may be asked; the whole body may be left out.
+type InternalSpotifyTokenRequest struct {
+	// ForceRefresh Refresh it even if it isn't about to expire, as Spotify refused the one given.
+	ForceRefresh *bool `json:"force_refresh,omitempty"`
+}
+
 // KioskHealthReport What POST /api/devices/health takes: the version a touchscreen kiosk runs, and its last nightly update if that failed and it hasn't reported it yet. The broker sets the device's id itself, from the secret.
 type KioskHealthReport struct {
 	// UpdateFailure The last nightly update, when it failed and the kiosk hasn't reported it yet; null otherwise.
@@ -3200,6 +3384,87 @@ type RetrySetupWizardJSONRequestBody = EmptyRequest
 
 // ConfirmTouchscreenRegistrationFormdataRequestBody defines body for ConfirmTouchscreenRegistration for application/x-www-form-urlencoded ContentType.
 type ConfirmTouchscreenRegistrationFormdataRequestBody = TouchscreenRegistration
+
+// Getter for additional properties for InternalAppleMusicSong. Returns the specified
+// element and whether it was found
+func (a InternalAppleMusicSong) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for InternalAppleMusicSong
+func (a *InternalAppleMusicSong) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for InternalAppleMusicSong to handle AdditionalProperties
+func (a *InternalAppleMusicSong) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["attributes"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Attributes)
+		if err != nil {
+			return fmt.Errorf("error reading 'attributes': %w", err)
+		}
+		delete(object, "attributes")
+	}
+
+	if raw, found := object["id"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.ID)
+		if err != nil {
+			return fmt.Errorf("error reading 'id': %w", err)
+		}
+		delete(object, "id")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for InternalAppleMusicSong to handle AdditionalProperties
+func (a InternalAppleMusicSong) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Attributes != nil {
+		object["attributes"], err = runtime.JSONMarshal(a.Attributes)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'attributes': %w", err)
+		}
+	}
+
+	object["id"], err = runtime.JSONMarshal(a.ID)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'id': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
 
 // AsEpaperConfig returns the union data inside the ConfigResponse as a EpaperConfig
 func (t ConfigResponse) AsEpaperConfig() (EpaperConfig, error) {

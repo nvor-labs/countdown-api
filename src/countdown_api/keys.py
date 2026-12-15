@@ -71,6 +71,10 @@ SOURCES = (
     BIKES,
 )
 
+# The repositories that write the store, as OWNERS names them.
+OWNER_COUNTDOWN_SERVER = "countdown-server"
+OWNER_COUNTDOWN = "countdown"
+
 
 def subscription(source: str) -> str:
     """Return the key `v1:sub:{source}`.
@@ -81,7 +85,7 @@ def subscription(source: str) -> str:
     A Redis set of models.Subscription (text), with no TTL.
 
     Written by the broker, on every config save, rebuilt whole from its database in one transaction. Read by the
-    providers, each its own source's.
+    providers, each its own source's. Owned by countdown-server.
 
     Example: countdown_api.fixtures, subscriptions.json, weather_keys.json.
     """
@@ -95,7 +99,7 @@ SUBSCRIPTION_PREFIX = "v1:sub:"
 # `v1:sub:changed`: A pub/sub channel, not a key; the message is empty.
 # A pub/sub channel of models.SubChanged (text).
 # Written by the broker, after replacing the subscriptions. Read by every provider, so it needn't wait for its next
-# tick.
+# tick. Owned by countdown-server.
 # Example: countdown_api.fixtures, subscriptions.json.
 SUB_CHANGED = "v1:sub:changed"
 
@@ -109,7 +113,7 @@ def config(device_id: str) -> str:
     A Redis string of models.ConfigResponse (json), with no TTL.
 
     Written by the broker, from its database on every config save, as it starts and every minute. Read by the render
-    pool.
+    pool. Owned by countdown-server.
 
     Example: countdown_api.fixtures, config_store.json.
     """
@@ -130,7 +134,8 @@ def pairing(device_id: str) -> str:
     was issued (set with PXAT to the millisecond). The broker deletes it sooner when the code is used, or the device
     paired, unpaired or forgotten.
 
-    Written by the broker, whenever it issues a pairing code. Read by the render pool, for the pairing screen.
+    Written by the broker, whenever it issues a pairing code. Read by the render pool, for the pairing screen. Owned by
+    countdown-server.
 
     Example: countdown_api.fixtures, pairing_key.json.
     """
@@ -149,7 +154,7 @@ PAIRING_TTL_S = 600
 # metrics (their `device` label).
 # A Redis hash of models.RenderScreens (text), with no TTL.
 # Written by the broker, whole, wherever it differs, whenever it writes the configs. Read by the render pool (the
-# ticker, and the claim script's HGET, which drops a job for any other).
+# ticker, and the claim script's HGET, which drops a job for any other). Owned by countdown-server.
 # Example: countdown_api.fixtures, render_screens.json.
 RENDER_SCREENS = "v1:render:screens"
 
@@ -157,6 +162,7 @@ RENDER_SCREENS = "v1:render:screens"
 # `v1:render:jobs`: The render pool's job queue, of device ids; a screen is in it at most once (render_queued).
 # A Redis list of models.RenderJobs (text), with no TTL.
 # Written by the enqueue script, run by the broker and the render pool alike. Read by the render workers, with BRPOP.
+# Owned by countdown-server and countdown.
 # Example: countdown_api.fixtures, render_queue.json.
 RENDER_JOBS = "v1:render:jobs"
 
@@ -169,7 +175,8 @@ def render_queued(device_id: str) -> str:
     A Redis string of models.RenderQueuedFlag (text), with a TTL of 60000 ms: the ticker's minute, so a worker that dies
     between the pop and the claim keeps the screen out of the queue for no longer than that.
 
-    Written by the enqueue script. Read by the claim script, which deletes it.
+    Written by the enqueue script, run by the broker and the render pool alike. Read by the claim script, which deletes
+    it. Owned by countdown-server and countdown.
 
     Example: countdown_api.fixtures, render_queue.json.
     """
@@ -193,7 +200,7 @@ def frame(device_id: str) -> str:
     is the record's (its etag) writes nothing and doesn't renew it.
 
     Written by the render pool, whole in one transaction, when the picture changes. Read by the broker, which serves it
-    to the screen.
+    to the screen. Owned by countdown.
 
     Example: countdown_api.fixtures, frame_record.json, frame_record.bin.
     """
@@ -215,7 +222,7 @@ def energy(device_id: str) -> str:
 
     A Redis string of models.StoredEnergy (json), with a TTL of 86400 s.
 
-    Written by the broker's glow provider. Read by the energy panel.
+    Written by the broker's glow provider. Read by the energy panel. Owned by countdown-server.
 
     Example: countdown_api.fixtures, glow_energy.json.
     """
@@ -239,7 +246,7 @@ def spotify(device_id: str) -> str:
 
     A Redis string of models.StoredPlayer (json), with a TTL of 180 s.
 
-    Written by the broker's music provider. Read by the Spotify area.
+    Written by the broker's music provider. Read by the Spotify area. Owned by countdown-server.
 
     Example: countdown_api.fixtures, music_player.json.
     """
@@ -262,7 +269,7 @@ def spotify_top(device_id: str) -> str:
 
     A Redis string of models.StoredTop (json), with a TTL of 7200 s.
 
-    Written by the broker's music provider. Read by the Spotify area.
+    Written by the broker's music provider. Read by the Spotify area. Owned by countdown-server.
 
     Example: countdown_api.fixtures, music_top.json.
     """
@@ -285,7 +292,7 @@ def album_art(url: str) -> str:
 
     A Redis string of models.AlbumArt (bytes), with a TTL of 300 s: renewed every minute a spotify key still shows it.
 
-    Written by the broker's music provider. Read by the Spotify area.
+    Written by the broker's music provider. Read by the Spotify area. Owned by countdown-server.
 
     Example: countdown_api.fixtures, music_art.json, music_art.jpg.
     """
@@ -303,7 +310,7 @@ def developer(device_id: str) -> str:
 
     A Redis string of models.StoredDeveloper (json), with a TTL of 900 s.
 
-    Written by the broker's developer provider. Read by the developer panel.
+    Written by the broker's developer provider. Read by the developer panel. Owned by countdown-server.
 
     Example: countdown_api.fixtures, developer.json.
     """
@@ -330,7 +337,8 @@ def parcels(device_id: str) -> str:
     night, when the provider doesn't poll; a screen then shows a parcel's last known state rather than nothing, and
     `fetched_at` says how old it is. Rewritten (and so renewed) on every poll that gets an answer.
 
-    Written by the parcel provider. Read by the parcels panel and its parcel notices, the broker's `getNotices`.
+    Written by the broker's parcel provider. Read by the parcels panel and its parcel notices, the broker's
+    `getNotices`. Owned by countdown-server.
 
     Example: countdown_api.fixtures, parcels.json.
     """
@@ -355,7 +363,8 @@ def parcels_status(device_id: str) -> str:
     Parcel. `invalid_key` isn't renewed, as the provider stops polling the key until its config is saved again, so it
     lapses to a missing key a day later.
 
-    Written by the parcel provider. Read by the broker, for the link status on the config page.
+    Written by the broker's parcel provider. Read by the broker, for the link status on the config page. Owned by
+    countdown-server.
 
     Example: countdown_api.fixtures, parcels.json.
     """
@@ -380,7 +389,8 @@ def podcasts(device_id: str) -> str:
     A Redis string of models.StoredPodcasts (json), with a TTL of 21600 s: six hours, renewed on every poll that gets an
     answer, so a short NRK outage still leaves the last list to show; `fetched_at` says how old it is.
 
-    Written by the broker's NRK provider. Read by the broker's `getPodcasts` and getFeed's `podcasts` event.
+    Written by the broker's NRK provider. Read by the broker's `getPodcasts` and getFeed's `podcasts` event. Owned by
+    countdown-server.
 
     Example: countdown_api.fixtures, podcasts.json.
     """
@@ -403,8 +413,8 @@ def pace(source: str, item_id: str) -> str:
     A Redis string of models.Pace (text), with a TTL of 60 s: renewed each cycle the provider still wants it; so it
     lapses by itself when the provider stops, or dies.
 
-    Written by any provider whose data is bursty (the provider runner, the broker's developer and music providers). Read
-    by the broker, which paces the screen's polls.
+    Written by any provider whose data is bursty (countdown's provider runner, the broker's developer and music
+    providers). Read by the broker, which paces the screen's polls. Owned by countdown-server and countdown.
     """
     return f"v1:pace:{source}:{item_id}"
 
@@ -422,7 +432,7 @@ def departures(stop_id: str) -> str:
     A Redis string of models.StopDepartures (json), with a TTL of 120 s.
 
     Written by countdown's TfL, Entur, MTA and LA Metro providers, for every stop in v1:sub:tfl, v1:sub:entur,
-    v1:sub:mta and v1:sub:lametro. Read by the arrivals panels, and the broker's getArrivals.
+    v1:sub:mta and v1:sub:lametro. Read by the arrivals panels, and the broker's getArrivals. Owned by countdown.
 
     Example: countdown_api.fixtures, departures.json, departures_mta.json, departures_lametro_rail.json,
     departures_lametro_bus.json.
@@ -450,8 +460,9 @@ def bikes(position: str) -> str:
 
     A Redis string of models.StoredBikes (json), with a TTL of 180 s.
 
-    Written by the bike-share provider, for every position in v1:sub:bikes, about once a minute (most GBFS feeds' own
-    ttl is 60 seconds). Read by the bikes card and the Bikes tab, through the broker's getBikes.
+    Written by countdown's bike-share provider, for every position in v1:sub:bikes, about once a minute (most GBFS
+    feeds' own ttl is 60 seconds). Read by the bikes card and the Bikes tab, through the broker's getBikes. Owned by
+    countdown.
 
     Example: countdown_api.fixtures, bikes.json.
     """
@@ -475,7 +486,7 @@ def weather(weather_key: str) -> str:
     A Redis string of models.StoredForecast (json), with a TTL of 1800 s.
 
     Written by countdown's weather provider, for every key in v1:sub:weather. Read by the weather panel, and the
-    broker's getWeather.
+    broker's getWeather. Owned by countdown.
 
     Example: countdown_api.fixtures, weather.json.
     """
@@ -500,6 +511,7 @@ def background(weather_key: str) -> str:
     A Redis string of models.StoredBackground (json), with a TTL of 172800 s: renewed with each image written to it.
 
     Written by countdown's background provider, for every key in v1:sub:background. Read by the broker's getWeather.
+    Owned by countdown.
 
     Example: countdown_api.fixtures, background.json.
     """
@@ -523,7 +535,7 @@ def background_image(digest: str) -> str:
     A Redis string of models.BackgroundImage (bytes), with a TTL of 172800 s.
 
     Written by countdown's background provider, beside v1:background:<weather key>. Read by the broker's
-    getBackgroundImage.
+    getBackgroundImage. Owned by countdown.
 
     Example: countdown_api.fixtures, background.json, background.webp.
     """
@@ -548,7 +560,7 @@ def background_place(weather_key: str) -> str:
     A Redis string of models.BackgroundPlace (json), with no TTL.
 
     Written by the broker, with the subscriptions and in their transaction, for every member of v1:sub:background; it
-    deletes those of the members that left. Read by countdown's background provider.
+    deletes those of the members that left. Read by countdown's background provider. Owned by countdown-server.
 
     Example: countdown_api.fixtures, background_place.json.
     """
@@ -567,7 +579,8 @@ def tfl_line_status(stop_id: str) -> str:
 
     A Redis string of models.StoredLineStatus (json), with a TTL of 600 s.
 
-    Written by countdown's TfL notices provider. Read by the notice board, and the broker's getNotices.
+    Written by countdown's TfL notices provider. Read by the notice board, and the broker's getNotices. Owned by
+    countdown.
 
     Example: countdown_api.fixtures, tfl_notices.json.
     """
@@ -590,7 +603,8 @@ def tfl_stations(stop_id: str) -> str:
 
     A Redis string of models.StoredStationDisruptions (json), with a TTL of 1800 s.
 
-    Written by countdown's TfL notices provider. Read by the notice board, and the broker's getNotices.
+    Written by countdown's TfL notices provider. Read by the notice board, and the broker's getNotices. Owned by
+    countdown.
 
     Example: countdown_api.fixtures, tfl_notices.json.
     """
@@ -614,7 +628,7 @@ def tfl_roads(postcode: str) -> str:
     A Redis string of models.StoredRoadDisruptions (json), with a TTL of 1800 s.
 
     Written by countdown's TfL notices provider, for every UK postcode in v1:sub:postcode. Read by the notice board, and
-    the broker's getNotices.
+    the broker's getNotices. Owned by countdown.
 
     Example: countdown_api.fixtures, tfl_notices.json.
     """
@@ -634,7 +648,7 @@ TFL_ROADS_TTL_S = 1800
 # notice board.
 # A Redis string of models.StoredNetworkStatus (json), with a TTL of 600 s.
 # Written by countdown's TfL notices provider, with no subscription, as every London device reads it. Read by the
-# broker's getNotices.
+# broker's getNotices. Owned by countdown.
 # Example: countdown_api.fixtures, tfl_network.json.
 TFL_NETWORK = "v1:notices:tfl-network"
 
@@ -652,7 +666,7 @@ def entur_situations(stop_id: str) -> str:
     A Redis string of models.StoredEnturSituations (json), with a TTL of 900 s.
 
     Written by countdown's Entur situations provider, for every stop in v1:sub:entur. Read by the notice board, and the
-    broker's getNotices.
+    broker's getNotices. Owned by countdown.
 
     Example: countdown_api.fixtures, entur_situations.json.
     """
@@ -676,7 +690,7 @@ def met_office(postcode: str) -> str:
     A Redis string of models.StoredMetOfficeWarnings (json), with a TTL of 1800 s.
 
     Written by countdown's Met Office provider, for every UK postcode in v1:sub:postcode. Read by the notice board, and
-    the broker's getNotices.
+    the broker's getNotices. Owned by countdown.
 
     Example: countdown_api.fixtures, met_office.json.
     """
@@ -695,7 +709,7 @@ MET_OFFICE_TTL_S = 1800
 # by its divisions.
 # A Redis string of models.StoredBankHolidays (json), with a TTL of 604800 s.
 # Written by countdown's bank holidays provider, with no subscription, as every UK device reads it. Read by the notice
-# board, and the broker's getNotices.
+# board, and the broker's getNotices. Owned by countdown.
 # Example: countdown_api.fixtures, bank_holidays.json.
 BANK_HOLIDAYS = "v1:notices:bank-holidays"
 
@@ -716,7 +730,7 @@ def location(postcode: str) -> str:
 
     Written by countdown's locations provider, for every postcode in v1:sub:postcode, asked about again once a day. Read
     by the notice board and countdown's providers of notices about a place, and the broker's getNotices (for MetAlerts'
-    place).
+    place). Owned by countdown.
 
     Example: countdown_api.fixtures, location.json, location_us.json.
     """
@@ -742,7 +756,7 @@ def floods(postcode: str) -> str:
     A Redis string of models.StoredFloods (json), with a TTL of 1800 s.
 
     Written by countdown's floods provider, for every UK postcode in v1:sub:postcode. Read by the notice board, and the
-    broker's getNotices.
+    broker's getNotices. Owned by countdown.
 
     Example: countdown_api.fixtures, floods.json.
     """
@@ -762,7 +776,7 @@ FLOODS_TTL_S = 1800
 # A Redis string of models.StoredMetAlerts (json), with a TTL of 1800 s.
 # Written by countdown's MetAlerts provider, while any Norwegian postcode is in v1:sub:postcode. Read by the notice
 # board, and the broker's getNotices, each picking out the warnings whose area covers its own postcode's place
-# (v1:location:<place>).
+# (v1:location:<place>). Owned by countdown.
 # Example: countdown_api.fixtures, metalerts.json.
 METALERTS = "v1:notices:metalerts"
 
@@ -781,7 +795,7 @@ def nws(postcode: str) -> str:
     A Redis string of models.StoredNwsAlerts (json), with a TTL of 1800 s.
 
     Written by countdown's NWS provider, for every US ZIP code in v1:sub:postcode whose place (v1:location:<place>) is
-    found. Read by the notice board, and the broker's getNotices.
+    found. Read by the notice board, and the broker's getNotices. Owned by countdown.
 
     Example: countdown_api.fixtures, nws.json.
     """
@@ -803,7 +817,7 @@ NWS_TTL_S = 1800
 # A Redis string of models.StoredMtaAlerts (json), with a TTL of 600 s.
 # Written by countdown's MTA alerts provider, while any stop is in v1:sub:mta. Read by the notice board, and the
 # broker's getNotices, each picking out the alerts in force about its own MTA stations: those naming one of them, or
-# naming no stop and one of the lines that stop at them.
+# naming no stop and one of the lines that stop at them. Owned by countdown.
 # Example: countdown_api.fixtures, mta_alerts.json.
 MTA_ALERTS = "v1:notices:mta-alerts"
 
@@ -823,7 +837,7 @@ def bins(address: str) -> str:
     address is in v1:sub:address.
 
     Written by countdown's bins provider, for every address in v1:sub:address. Read by the notice board, and the
-    broker's getNotices.
+    broker's getNotices. Owned by countdown.
 
     Example: countdown_api.fixtures, bins.json.
     """
@@ -832,3 +846,46 @@ def bins(address: str) -> str:
 
 # The TTL of `v1:bins:{address}`, in seconds.
 BINS_TTL_S = 129600
+
+
+# Which repository writes each key and channel (its value, in the shape its schema says), by its name here:
+# countdown-server, countdown, or both, where both write it. Deleting a key isn't writing it: the broker deletes a
+# device's keys whoever owns them. So a repository's tests can check that each key it writes is one it owns.
+OWNERS: dict[str, tuple[str, ...]] = {
+    "subscription": (OWNER_COUNTDOWN_SERVER,),
+    "sub_changed": (OWNER_COUNTDOWN_SERVER,),
+    "config": (OWNER_COUNTDOWN_SERVER,),
+    "pairing": (OWNER_COUNTDOWN_SERVER,),
+    "render_screens": (OWNER_COUNTDOWN_SERVER,),
+    "render_jobs": (OWNER_COUNTDOWN_SERVER, OWNER_COUNTDOWN),
+    "render_queued": (OWNER_COUNTDOWN_SERVER, OWNER_COUNTDOWN),
+    "frame": (OWNER_COUNTDOWN,),
+    "energy": (OWNER_COUNTDOWN_SERVER,),
+    "spotify": (OWNER_COUNTDOWN_SERVER,),
+    "spotify_top": (OWNER_COUNTDOWN_SERVER,),
+    "album_art": (OWNER_COUNTDOWN_SERVER,),
+    "developer": (OWNER_COUNTDOWN_SERVER,),
+    "parcels": (OWNER_COUNTDOWN_SERVER,),
+    "parcels_status": (OWNER_COUNTDOWN_SERVER,),
+    "podcasts": (OWNER_COUNTDOWN_SERVER,),
+    "pace": (OWNER_COUNTDOWN_SERVER, OWNER_COUNTDOWN),
+    "departures": (OWNER_COUNTDOWN,),
+    "bikes": (OWNER_COUNTDOWN,),
+    "weather": (OWNER_COUNTDOWN,),
+    "background": (OWNER_COUNTDOWN,),
+    "background_image": (OWNER_COUNTDOWN,),
+    "background_place": (OWNER_COUNTDOWN_SERVER,),
+    "tfl_line_status": (OWNER_COUNTDOWN,),
+    "tfl_stations": (OWNER_COUNTDOWN,),
+    "tfl_roads": (OWNER_COUNTDOWN,),
+    "tfl_network": (OWNER_COUNTDOWN,),
+    "entur_situations": (OWNER_COUNTDOWN,),
+    "met_office": (OWNER_COUNTDOWN,),
+    "bank_holidays": (OWNER_COUNTDOWN,),
+    "location": (OWNER_COUNTDOWN,),
+    "floods": (OWNER_COUNTDOWN,),
+    "metalerts": (OWNER_COUNTDOWN,),
+    "nws": (OWNER_COUNTDOWN,),
+    "mta_alerts": (OWNER_COUNTDOWN,),
+    "bins": (OWNER_COUNTDOWN,),
+}

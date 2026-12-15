@@ -76,7 +76,7 @@ jobs:
           uv venv "$RUNNER_TEMP/base"
           uv pip install --python "$RUNNER_TEMP/base/bin/python" "$(ls dist/*.whl)"
           cd "$RUNNER_TEMP"
-          for module in models keys scripts fixtures; do base/bin/python -I -c "import countdown_api.$module"; done
+          for module in models keys internal scripts fixtures; do base/bin/python -I -c "import countdown_api.$module"; done
           base/bin/python -I -c "
           import importlib.resources as r
           from countdown_api import fixtures, keys, scripts
