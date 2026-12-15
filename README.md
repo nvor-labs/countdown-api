@@ -188,10 +188,10 @@ body, so there is no model of an answer and no JSON library. Which routes get a 
 ### The broker's internal API
 
 The routes the broker's providers call for what only its database has (which devices to fetch for, with their owners'
-keys) and for the tokens it renews itself (Spotify's, NRK's, Apple Music's), so no provider opens the database and the
-secrets that renew a token never leave the broker. They are `store.yaml`'s `internal`, apart from the devices' `paths`
-on purpose: nothing a device's client is written from (store.d.ts's routes, `client.ts`, `cpp/countdown_api`) has them,
-and a check of `paths` (countdown-server's contract test) doesn't see them.
+keys) and for the tokens it renews itself (Spotify's, NRK's), so no provider opens the database and the secrets that
+renew a token never leave the broker. They are `store.yaml`'s `internal`, apart from the devices' `paths` on purpose:
+nothing a device's client is written from (store.d.ts's routes, `client.ts`, `cpp/countdown_api`) has them, and a check
+of `paths` (countdown-server's contract test) doesn't see them.
 
 | route | takes | answers | provider |
 | --- | --- | --- | --- |
@@ -203,9 +203,6 @@ and a check of `paths` (countdown-server's contract test) doesn't see them.
 | `POST /internal/providers/nrk/owners/{owner_id}/token` | `InternalNrkTokenRequest` (optional) | `InternalNrkToken`; 400, 404 `not_linked`, 502 | NRK |
 | `GET /internal/providers/music/targets` | | `InternalMusicTargets` | music |
 | `POST /internal/providers/music/devices/{device_id}/spotify-token` | `InternalSpotifyTokenRequest` (optional) | `InternalSpotifyToken`; 400, 404 `not_linked`, 502 | music |
-| `POST /internal/providers/music/devices/{device_id}/apple-music-token` | | `InternalAppleMusicTokens`; 404 `not_configured` or `not_linked` | music |
-| `DELETE /internal/providers/music/devices/{device_id}/apple-music-token` | | 204; 404 `not_linked` | music |
-| `POST /internal/providers/music/devices/{device_id}/apple-music-plays` | `InternalAppleMusicPlays` | `InternalAppleMusicTop`; 400, 404 `not_linked` | music |
 
 Every route takes `Authorization: Bearer <INTERNAL_API_TOKEN>` (`internal.securitySchemes.internalToken`): 401
 `unauthorized` without it, and 503 while the broker has none set. Every answer is `Cache-Control: no-store`, and every
@@ -228,7 +225,7 @@ with the rest, each named `Internal...`, and so in `store.d.ts` and the Go types
   weather design, layout) or a touchscreen's (`TouchscreenStyle`: skin, colour and Dynamic, on unless turned off);
 - `language` (en or nb), on every type; a touchscreen's config from before it has none, which reads as en;
 - an e-paper screen's own: its read-only `pairing_code` and frame `format`, its `interval` and `timezone`, and the
-  sections `spotify`, `apple_music`, `glowmarkt`, `developer` and `parcels`;
+  sections `spotify`, `glowmarkt`, `developer` and `parcels`;
 - a touchscreen's own: `display` (when its screen sleeps, how bright it is and its quiet hours), `lyrics` (the synced
   lyrics' size and alignment; a config from before it has none, which a touchscreen shows as medium, on the left),
   `holidays` (how many days ahead its notice board mentions the next holiday; none reads as a week),

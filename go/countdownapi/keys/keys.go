@@ -32,7 +32,7 @@ const (
 	SourceWeather Source = "weather"
 	// SourceGlow is glow: Device ids with a Glowmarkt account the broker's glow provider signs in with.
 	SourceGlow Source = "glow"
-	// SourceSpotify is spotify: Device ids with Spotify (or Apple Music) switched on.
+	// SourceSpotify is spotify: Device ids with Spotify switched on.
 	SourceSpotify Source = "spotify"
 	// SourceDeveloper is developer: Device ids with the developer panel switched on.
 	SourceDeveloper Source = "developer"
@@ -254,9 +254,9 @@ const EnergyTTL = 86400 * time.Second
 
 // Spotify returns the key v1:spotify:{device_id}.
 //
-// What a device's Spotify and Apple Music are playing, and what's up next. While Spotify plays, the music provider
-// rewrites it every few seconds (with `spotify_playback` fresh, and the queue only when it is due or the track
-// changed), asks for a faster refresh with `v1:pace:spotify:<device id>` and queues a render of the screen.
+// What a device's Spotify is playing, and what's up next. While Spotify plays, the music provider rewrites it every few
+// seconds (with `spotify_playback` fresh, and the queue only when it is due or the track changed), asks for a faster
+// refresh with `v1:pace:spotify:<device id>` and queues a render of the screen.
 //
 // A Redis string of countdownapi.StoredPlayer (json), with a TTL of 180 s.
 //
@@ -276,8 +276,8 @@ const SpotifyTTL = 180 * time.Second
 
 // SpotifyTop returns the key v1:spotify-top:{device_id}.
 //
-// A device's Spotify and Apple Music top tracks and artists. Apart from the player's key because it's fetched far less
-// often (every half hour) and kept far longer.
+// A device's Spotify top tracks and artists. Apart from the player's key because it's fetched far less often (every
+// half hour) and kept far longer.
 //
 // A Redis string of countdownapi.StoredTop (json), with a TTL of 7200 s.
 //
