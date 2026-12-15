@@ -288,12 +288,12 @@ And Go types of the schemas, the package `countdownapi` in `go/countdownapi`, wr
 names. The repository is a Go module (`go.mod`), so a Go consumer with the submodule points the module at it:
 
 ```
-require github.com/nvorkinn/countdown-api v0.0.0
-replace github.com/nvorkinn/countdown-api => ./countdown-api
+require github.com/nvor-labs/countdown-api v0.0.0
+replace github.com/nvor-labs/countdown-api => ./countdown-api
 ```
 
 ```go
-import countdownapi "github.com/nvorkinn/countdown-api/go/countdownapi"
+import countdownapi "github.com/nvor-labs/countdown-api/go/countdownapi"
 ```
 
 `go/countdownapi/keys` is `countdown_api.keys` in Go, with nothing but the standard library: a builder per key
