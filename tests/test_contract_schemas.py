@@ -323,11 +323,9 @@ def test_owners_has_every_key_and_nothing_else() -> None:
 
 
 def test_the_owners_are_who_writes_each_key_today() -> None:
-    # The broker's own keys are countdown-server's. Its providers that are moving to countdown (glow, music, developer,
-    # parcel, NRK) write their keys from both repos while they move: countdown's ports start before countdown-server's
-    # copies stop. Each goes to countdown alone once countdown-server no longer runs it. The bikes map writes no key.
-    moving = {"energy", "spotify", "spotify_top", "album_art", "developer", "parcels", "parcels_status", "podcasts"}
-    both = {"render_jobs", "render_queued", "pace"} | moving
+    # The broker's own keys are countdown-server's. The providers it used to run (glow, music, developer, parcel, NRK)
+    # are countdown's now, with their keys. Its one provider left, the bikes map, writes no key.
+    both = {"render_jobs", "render_queued", "pace"}
     server = {"subscription", "sub_changed", "config", "pairing", "render_screens", "background_place"}
     assert {name for name, owners in keys.OWNERS.items() if len(owners) > 1} == both
     assert {name for name, owners in keys.OWNERS.items() if owners == (keys.OWNER_COUNTDOWN_SERVER,)} == server

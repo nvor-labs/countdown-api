@@ -239,8 +239,7 @@ const FrameTTL = 86400 * time.Second
 //
 // A Redis string of countdownapi.StoredEnergy (json), with a TTL of 86400 s.
 //
-// Written by the broker's glow provider, and countdown's while it moves there. Read by the energy panel. Owned by
-// countdown-server and countdown.
+// Written by countdown's glow provider, for every device in v1:sub:glow. Read by the energy panel. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, glow_energy.json.
 func Energy(deviceID string) string {
@@ -261,8 +260,8 @@ const EnergyTTL = 86400 * time.Second
 //
 // A Redis string of countdownapi.StoredPlayer (json), with a TTL of 180 s.
 //
-// Written by the broker's music provider, and countdown's while it moves there. Read by the Spotify area. Owned by
-// countdown-server and countdown.
+// Written by countdown's music provider, for every device in v1:sub:spotify. Read by the Spotify area. Owned by
+// countdown.
 //
 // Example: src/countdown_api/fixtures, music_player.json.
 func Spotify(deviceID string) string {
@@ -282,8 +281,8 @@ const SpotifyTTL = 180 * time.Second
 //
 // A Redis string of countdownapi.StoredTop (json), with a TTL of 7200 s.
 //
-// Written by the broker's music provider, and countdown's while it moves there. Read by the Spotify area. Owned by
-// countdown-server and countdown.
+// Written by countdown's music provider, for every device in v1:sub:spotify. Read by the Spotify area. Owned by
+// countdown.
 //
 // Example: src/countdown_api/fixtures, music_top.json.
 func SpotifyTop(deviceID string) string {
@@ -304,8 +303,8 @@ const SpotifyTopTTL = 7200 * time.Second
 // A Redis string of countdownapi.AlbumArt (bytes), with a TTL of 300 s: renewed every minute a spotify key still shows
 // it.
 //
-// Written by the broker's music provider, and countdown's while it moves there. Read by the Spotify area. Owned by
-// countdown-server and countdown.
+// Written by countdown's music provider, for every cover a spotify key shows. Read by the Spotify area. Owned by
+// countdown.
 //
 // Example: src/countdown_api/fixtures, music_art.json, music_art.jpg.
 func AlbumArt(url string) string {
@@ -321,8 +320,8 @@ const AlbumArtTTL = 300 * time.Second
 //
 // A Redis string of countdownapi.StoredDeveloper (json), with a TTL of 900 s.
 //
-// Written by the broker's developer provider, and countdown's while it moves there. Read by the developer panel. Owned
-// by countdown-server and countdown.
+// Written by countdown's developer provider, for every device in v1:sub:developer. Read by the developer panel. Owned
+// by countdown.
 //
 // Example: src/countdown_api/fixtures, developer.json.
 func Developer(deviceID string) string {
@@ -346,8 +345,8 @@ const DeveloperTTL = 900 * time.Second
 // the night, when the provider doesn't poll; a screen then shows a parcel's last known state rather than nothing, and
 // `fetched_at` says how old it is. Rewritten (and so renewed) on every poll that gets an answer.
 //
-// Written by the broker's parcel provider, and countdown's while it moves there. Read by the parcels panel and its
-// parcel notices, the broker's `getNotices`. Owned by countdown-server and countdown.
+// Written by countdown's parcel provider, for every device in v1:sub:parcel. Read by the parcels panel and its parcel
+// notices, the broker's `getNotices`. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, parcels.json.
 func Parcels(deviceID string) string {
@@ -369,8 +368,8 @@ const ParcelsTTL = 43200 * time.Second
 // reaches Parcel. `invalid_key` isn't renewed, as the provider stops polling the key until its config is saved again,
 // so it lapses to a missing key a day later.
 //
-// Written by the broker's parcel provider, and countdown's while it moves there. Read by the broker, for the link
-// status on the config page. Owned by countdown-server and countdown.
+// Written by countdown's parcel provider, for every device in v1:sub:parcel. Read by the broker, for the link status on
+// the config page. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, parcels.json.
 func ParcelsStatus(deviceID string) string {
@@ -392,8 +391,8 @@ const ParcelsStatusTTL = 86400 * time.Second
 // A Redis string of countdownapi.StoredPodcasts (json), with a TTL of 21600 s: six hours, renewed on every poll that
 // gets an answer, so a short NRK outage still leaves the last list to show; `fetched_at` says how old it is.
 //
-// Written by the broker's NRK provider, and countdown's while it moves there. Read by the broker's `getPodcasts` and
-// getFeed's `podcasts` event. Owned by countdown-server and countdown.
+// Written by countdown's NRK provider, for every device in v1:sub:nrk. Read by the broker's `getPodcasts` and getFeed's
+// `podcasts` event. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, podcasts.json.
 func Podcasts(deviceID string) string {
@@ -832,14 +831,14 @@ var Owners = map[string][]string{
 	"render_jobs":      {OwnerCountdownServer, OwnerCountdown},
 	"render_queued":    {OwnerCountdownServer, OwnerCountdown},
 	"frame":            {OwnerCountdown},
-	"energy":           {OwnerCountdownServer, OwnerCountdown},
-	"spotify":          {OwnerCountdownServer, OwnerCountdown},
-	"spotify_top":      {OwnerCountdownServer, OwnerCountdown},
-	"album_art":        {OwnerCountdownServer, OwnerCountdown},
-	"developer":        {OwnerCountdownServer, OwnerCountdown},
-	"parcels":          {OwnerCountdownServer, OwnerCountdown},
-	"parcels_status":   {OwnerCountdownServer, OwnerCountdown},
-	"podcasts":         {OwnerCountdownServer, OwnerCountdown},
+	"energy":           {OwnerCountdown},
+	"spotify":          {OwnerCountdown},
+	"spotify_top":      {OwnerCountdown},
+	"album_art":        {OwnerCountdown},
+	"developer":        {OwnerCountdown},
+	"parcels":          {OwnerCountdown},
+	"parcels_status":   {OwnerCountdown},
+	"podcasts":         {OwnerCountdown},
 	"pace":             {OwnerCountdownServer, OwnerCountdown},
 	"departures":       {OwnerCountdown},
 	"bikes":            {OwnerCountdown},
