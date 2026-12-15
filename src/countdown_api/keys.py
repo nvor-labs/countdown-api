@@ -222,7 +222,8 @@ def energy(device_id: str) -> str:
 
     A Redis string of models.StoredEnergy (json), with a TTL of 86400 s.
 
-    Written by the broker's glow provider. Read by the energy panel. Owned by countdown-server.
+    Written by the broker's glow provider, and countdown's while it moves there. Read by the energy panel. Owned by
+    countdown-server and countdown.
 
     Example: countdown_api.fixtures, glow_energy.json.
     """
@@ -246,7 +247,8 @@ def spotify(device_id: str) -> str:
 
     A Redis string of models.StoredPlayer (json), with a TTL of 180 s.
 
-    Written by the broker's music provider. Read by the Spotify area. Owned by countdown-server.
+    Written by the broker's music provider, and countdown's while it moves there. Read by the Spotify area. Owned by
+    countdown-server and countdown.
 
     Example: countdown_api.fixtures, music_player.json.
     """
@@ -269,7 +271,8 @@ def spotify_top(device_id: str) -> str:
 
     A Redis string of models.StoredTop (json), with a TTL of 7200 s.
 
-    Written by the broker's music provider. Read by the Spotify area. Owned by countdown-server.
+    Written by the broker's music provider, and countdown's while it moves there. Read by the Spotify area. Owned by
+    countdown-server and countdown.
 
     Example: countdown_api.fixtures, music_top.json.
     """
@@ -292,7 +295,8 @@ def album_art(url: str) -> str:
 
     A Redis string of models.AlbumArt (bytes), with a TTL of 300 s: renewed every minute a spotify key still shows it.
 
-    Written by the broker's music provider. Read by the Spotify area. Owned by countdown-server.
+    Written by the broker's music provider, and countdown's while it moves there. Read by the Spotify area. Owned by
+    countdown-server and countdown.
 
     Example: countdown_api.fixtures, music_art.json, music_art.jpg.
     """
@@ -310,7 +314,8 @@ def developer(device_id: str) -> str:
 
     A Redis string of models.StoredDeveloper (json), with a TTL of 900 s.
 
-    Written by the broker's developer provider. Read by the developer panel. Owned by countdown-server.
+    Written by the broker's developer provider, and countdown's while it moves there. Read by the developer panel. Owned
+    by countdown-server and countdown.
 
     Example: countdown_api.fixtures, developer.json.
     """
@@ -337,8 +342,8 @@ def parcels(device_id: str) -> str:
     night, when the provider doesn't poll; a screen then shows a parcel's last known state rather than nothing, and
     `fetched_at` says how old it is. Rewritten (and so renewed) on every poll that gets an answer.
 
-    Written by the broker's parcel provider. Read by the parcels panel and its parcel notices, the broker's
-    `getNotices`. Owned by countdown-server.
+    Written by the broker's parcel provider, and countdown's while it moves there. Read by the parcels panel and its
+    parcel notices, the broker's `getNotices`. Owned by countdown-server and countdown.
 
     Example: countdown_api.fixtures, parcels.json.
     """
@@ -363,8 +368,8 @@ def parcels_status(device_id: str) -> str:
     Parcel. `invalid_key` isn't renewed, as the provider stops polling the key until its config is saved again, so it
     lapses to a missing key a day later.
 
-    Written by the broker's parcel provider. Read by the broker, for the link status on the config page. Owned by
-    countdown-server.
+    Written by the broker's parcel provider, and countdown's while it moves there. Read by the broker, for the link
+    status on the config page. Owned by countdown-server and countdown.
 
     Example: countdown_api.fixtures, parcels.json.
     """
@@ -389,8 +394,8 @@ def podcasts(device_id: str) -> str:
     A Redis string of models.StoredPodcasts (json), with a TTL of 21600 s: six hours, renewed on every poll that gets an
     answer, so a short NRK outage still leaves the last list to show; `fetched_at` says how old it is.
 
-    Written by the broker's NRK provider. Read by the broker's `getPodcasts` and getFeed's `podcasts` event. Owned by
-    countdown-server.
+    Written by the broker's NRK provider, and countdown's while it moves there. Read by the broker's `getPodcasts` and
+    getFeed's `podcasts` event. Owned by countdown-server and countdown.
 
     Example: countdown_api.fixtures, podcasts.json.
     """
@@ -860,14 +865,14 @@ OWNERS: dict[str, tuple[str, ...]] = {
     "render_jobs": (OWNER_COUNTDOWN_SERVER, OWNER_COUNTDOWN),
     "render_queued": (OWNER_COUNTDOWN_SERVER, OWNER_COUNTDOWN),
     "frame": (OWNER_COUNTDOWN,),
-    "energy": (OWNER_COUNTDOWN_SERVER,),
-    "spotify": (OWNER_COUNTDOWN_SERVER,),
-    "spotify_top": (OWNER_COUNTDOWN_SERVER,),
-    "album_art": (OWNER_COUNTDOWN_SERVER,),
-    "developer": (OWNER_COUNTDOWN_SERVER,),
-    "parcels": (OWNER_COUNTDOWN_SERVER,),
-    "parcels_status": (OWNER_COUNTDOWN_SERVER,),
-    "podcasts": (OWNER_COUNTDOWN_SERVER,),
+    "energy": (OWNER_COUNTDOWN_SERVER, OWNER_COUNTDOWN),
+    "spotify": (OWNER_COUNTDOWN_SERVER, OWNER_COUNTDOWN),
+    "spotify_top": (OWNER_COUNTDOWN_SERVER, OWNER_COUNTDOWN),
+    "album_art": (OWNER_COUNTDOWN_SERVER, OWNER_COUNTDOWN),
+    "developer": (OWNER_COUNTDOWN_SERVER, OWNER_COUNTDOWN),
+    "parcels": (OWNER_COUNTDOWN_SERVER, OWNER_COUNTDOWN),
+    "parcels_status": (OWNER_COUNTDOWN_SERVER, OWNER_COUNTDOWN),
+    "podcasts": (OWNER_COUNTDOWN_SERVER, OWNER_COUNTDOWN),
     "pace": (OWNER_COUNTDOWN_SERVER, OWNER_COUNTDOWN),
     "departures": (OWNER_COUNTDOWN,),
     "bikes": (OWNER_COUNTDOWN,),
