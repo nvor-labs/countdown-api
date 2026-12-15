@@ -1,0 +1,372 @@
+{
+  "about": "What the broker's internal API (store.yaml's `internal`) answers its providers, and what they send it: an example exchange per operation, by operationId (the path as called, the body sent if any, the status and the answer), and refusals the routes answer (`refusals`). Every route takes Authorization: Bearer with the internal token (`token`), and every answer is Cache-Control: no-store. a1b2c3d4e5f6 is config_store.json's e-paper screen and 0a1b2c3d4e5f touchscreen.json's touchscreen, each as its config has it; c3d4e5f6a7b8 is another e-paper screen, with Apple Music on. logAppleMusicPlays answers the top lists music_top.json's `apple_music` holds. The broker's tests can check its internal routes against these, and the providers' tests read them. The store contract's canonical example (countdown-api's countdown_api/fixtures), which every consumer's tests read: change it there.",
+  "token": "example-internal-token-not-a-real-one",
+  "operations": {
+    "listBikesMapPositions": {
+      "path": "/internal/providers/bikes-map/positions",
+      "status": 200,
+      "answer": {
+        "positions": ["40.7580,-73.9855", "59.9227,10.7586"]
+      }
+    },
+    "listDeveloperTargets": {
+      "path": "/internal/providers/developer/targets",
+      "status": 200,
+      "answer": {
+        "targets": [
+          {
+            "device_id": "a1b2c3d4e5f6",
+            "github_token": "github_pat_example_not_a_real_token"
+          },
+          {
+            "device_id": "c3d4e5f6a7b8",
+            "github_token": null
+          }
+        ]
+      }
+    },
+    "listParcelTargets": {
+      "path": "/internal/providers/parcel/targets",
+      "status": 200,
+      "answer": {
+        "targets": [
+          {
+            "device_id": "a1b2c3d4e5f6",
+            "api_key": "example-parcel-key-not-a-real-one",
+            "timezone": "Europe/London",
+            "kept_hours": 4,
+            "days_ahead": null
+          },
+          {
+            "device_id": "c3d4e5f6a7b8",
+            "api_key": "example-parcel-key-not-a-real-one",
+            "timezone": "Europe/Oslo",
+            "kept_hours": 24,
+            "days_ahead": 2
+          }
+        ]
+      }
+    },
+    "listGlowTargets": {
+      "path": "/internal/providers/glow/targets",
+      "status": 200,
+      "answer": {
+        "targets": [
+          {
+            "device_id": "a1b2c3d4e5f6",
+            "username": "someone@example.com",
+            "password": "example-password-not-a-real-one",
+            "timezone": "Europe/London"
+          }
+        ]
+      }
+    },
+    "listNrkTargets": {
+      "path": "/internal/providers/nrk/targets",
+      "status": 200,
+      "answer": {
+        "targets": [
+          {
+            "device_id": "0a1b2c3d4e5f",
+            "owner_id": "owner-example-1",
+            "pinned": ["abels_taarn"]
+          }
+        ]
+      }
+    },
+    "getNrkToken": {
+      "path": "/internal/providers/nrk/owners/owner-example-1/token",
+      "request": {
+        "renew": false
+      },
+      "status": 200,
+      "answer": {
+        "access_token": "example-nrk-token-not-a-real-one",
+        "nrk_user_id": "example-nrk-user"
+      }
+    },
+    "listMusicTargets": {
+      "path": "/internal/providers/music/targets",
+      "status": 200,
+      "answer": {
+        "targets": [
+          {
+            "device_id": "a1b2c3d4e5f6",
+            "services": ["spotify"]
+          },
+          {
+            "device_id": "c3d4e5f6a7b8",
+            "services": ["spotify", "apple_music"]
+          }
+        ]
+      }
+    },
+    "getSpotifyProviderToken": {
+      "path": "/internal/providers/music/devices/a1b2c3d4e5f6/spotify-token",
+      "request": {
+        "force_refresh": false
+      },
+      "status": 200,
+      "answer": {
+        "access_token": "example-spotify-token-not-a-real-one"
+      }
+    },
+    "getAppleMusicTokens": {
+      "path": "/internal/providers/music/devices/c3d4e5f6a7b8/apple-music-token",
+      "status": 200,
+      "answer": {
+        "developer_token": "example.developer.token",
+        "user_token": "example-music-user-token-not-a-real-one"
+      }
+    },
+    "forgetAppleMusicToken": {
+      "path": "/internal/providers/music/devices/c3d4e5f6a7b8/apple-music-token",
+      "status": 204
+    },
+    "logAppleMusicPlays": {
+      "path": "/internal/providers/music/devices/c3d4e5f6a7b8/apple-music-plays",
+      "request": {
+        "songs": [
+          {
+            "id": "1",
+            "type": "songs",
+            "attributes": {
+              "name": "Efecto",
+              "artistName": "Bad Bunny",
+              "albumName": "Un Verano Sin Ti",
+              "durationInMillis": 213061,
+              "artwork": {
+                "width": 3000,
+                "height": 3000,
+                "url": "https://is5-ssl.mzstatic.com/x/{w}x{h}bb.jpg"
+              }
+            }
+          },
+          {
+            "id": "2",
+            "type": "songs",
+            "attributes": {
+              "name": "Tití Me Preguntó",
+              "artistName": "Bad Bunny",
+              "albumName": "Un Verano Sin Ti",
+              "durationInMillis": 213061,
+              "artwork": {
+                "width": 3000,
+                "height": 3000,
+                "url": "https://is5-ssl.mzstatic.com/x/{w}x{h}bb.jpg"
+              }
+            }
+          }
+        ],
+        "top": true
+      },
+      "status": 200,
+      "answer": {
+        "top": {
+          "long_term": {
+            "tracks": {
+              "items": [
+                {
+                  "name": "Efecto",
+                  "duration_ms": 213061,
+                  "artists": [
+                    {
+                      "name": "Bad Bunny"
+                    }
+                  ],
+                  "album": {
+                    "name": "Un Verano Sin Ti",
+                    "images": [
+                      {
+                        "width": 300,
+                        "height": 300,
+                        "url": "https://is5-ssl.mzstatic.com/x/300x300bb.jpg"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "Tití Me Preguntó",
+                  "duration_ms": 213061,
+                  "artists": [
+                    {
+                      "name": "Bad Bunny"
+                    }
+                  ],
+                  "album": {
+                    "name": "Un Verano Sin Ti",
+                    "images": [
+                      {
+                        "width": 300,
+                        "height": 300,
+                        "url": "https://is5-ssl.mzstatic.com/x/300x300bb.jpg"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "artists": {
+              "items": [
+                {
+                  "name": "Bad Bunny"
+                }
+              ]
+            }
+          },
+          "short_term": {
+            "tracks": {
+              "items": [
+                {
+                  "name": "Efecto",
+                  "duration_ms": 213061,
+                  "artists": [
+                    {
+                      "name": "Bad Bunny"
+                    }
+                  ],
+                  "album": {
+                    "name": "Un Verano Sin Ti",
+                    "images": [
+                      {
+                        "width": 300,
+                        "height": 300,
+                        "url": "https://is5-ssl.mzstatic.com/x/300x300bb.jpg"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "Tití Me Preguntó",
+                  "duration_ms": 213061,
+                  "artists": [
+                    {
+                      "name": "Bad Bunny"
+                    }
+                  ],
+                  "album": {
+                    "name": "Un Verano Sin Ti",
+                    "images": [
+                      {
+                        "width": 300,
+                        "height": 300,
+                        "url": "https://is5-ssl.mzstatic.com/x/300x300bb.jpg"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "artists": {
+              "items": [
+                {
+                  "name": "Bad Bunny"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "refusals": [
+    {
+      "operation": "listDeveloperTargets",
+      "status": 401,
+      "answer": {
+        "error": "unauthorized"
+      }
+    },
+    {
+      "operation": "listDeveloperTargets",
+      "status": 503,
+      "answer": {
+        "error": "the internal API is off"
+      }
+    },
+    {
+      "operation": "getNrkToken",
+      "status": 400,
+      "answer": {
+        "error": "bad_request"
+      }
+    },
+    {
+      "operation": "getNrkToken",
+      "status": 404,
+      "answer": {
+        "error": "not_linked"
+      }
+    },
+    {
+      "operation": "getNrkToken",
+      "status": 502,
+      "answer": {
+        "error": "nrk_unavailable"
+      }
+    },
+    {
+      "operation": "getSpotifyProviderToken",
+      "status": 400,
+      "answer": {
+        "error": "force_refresh must be true or false"
+      }
+    },
+    {
+      "operation": "getSpotifyProviderToken",
+      "status": 404,
+      "answer": {
+        "error": "not_linked"
+      }
+    },
+    {
+      "operation": "getSpotifyProviderToken",
+      "status": 502,
+      "answer": {
+        "error": "spotify_unavailable"
+      }
+    },
+    {
+      "operation": "getAppleMusicTokens",
+      "status": 404,
+      "answer": {
+        "error": "not_configured"
+      }
+    },
+    {
+      "operation": "getAppleMusicTokens",
+      "status": 404,
+      "answer": {
+        "error": "not_linked"
+      }
+    },
+    {
+      "operation": "forgetAppleMusicToken",
+      "status": 404,
+      "answer": {
+        "error": "not_linked"
+      }
+    },
+    {
+      "operation": "logAppleMusicPlays",
+      "status": 400,
+      "answer": {
+        "error": "songs must be Apple Music's song resources"
+      }
+    },
+    {
+      "operation": "logAppleMusicPlays",
+      "status": 400,
+      "answer": {
+        "error": "top must be true or false"
+      }
+    },
+    {
+      "operation": "logAppleMusicPlays",
+      "status": 404,
+      "answer": {
+        "error": "not_linked"
+      }
+    }
+  ]
+}

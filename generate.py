@@ -11,7 +11,11 @@ store.yaml is the one source. From it this writes:
 - models.py: a Pydantic model (or alias) per schema in its `$defs`. They are JSON Schema 2020-12, which is what an
   OpenAPI 3.1 document's schemas are, so openapi-codegen writes them, handed the schemas as an OpenAPI document's
   components: the same generator, and so the same classes, as when the contract was an HTTP API.
-- keys.py: a builder (or, with no parameter, a constant) per key and channel, the subscription sources, and each TTL.
+- keys.py: a builder (or, with no parameter, a constant) per key and channel, the subscription sources, each TTL, and
+  which repository owns each key (OWNERS).
+- internal.py: the broker's internal API (store.yaml's `internal`), which only its providers call: an Operation per
+  route, with its path builder and the models it takes and answers. Its schemas are models.py's, with the rest; its
+  routes are in nothing a device's client is written from (store.d.ts's routes, client.ts, the C++).
 - scripts.py: each Lua script in lua/, byte for byte, with its SHA1.
 - store.d.ts: a TypeScript type per schema, written by openapi-typescript (package.json pins it) from the same
   OpenAPI document as the models: `import type { ConfigResponse } from ".../countdown_api/store"`; and the HTTP
@@ -53,6 +57,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import posixpath
 import re
 import shutil
 import subprocess
@@ -96,6 +101,8 @@ GO_CONFIG = {
     },
 }
 BIOME = ROOT / "node_modules" / ".bin" / "biome"
+# The repositories that write the store, as a key's `owner` names them.
+OWNERS = ("countdown-server", "countdown")
 WIDTH = 120
 _PARAM = re.compile(r"\{(\w+)\}")
 
@@ -255,9 +262,32 @@ def render_go_keys(contract: dict[str, Any]) -> str:
     lines.append("var Sources = []Source{")
     lines.extend(f"\tSource{_go_name(source)}," for source in contract["sources"])
     lines.append("}")
+    lines.append("")
+    lines.append("// The repositories that write the store, as Owners names them.")
+    lines.append("const (")
+    for owner in OWNERS:
+        name = declare(f"Owner{_go_name(owner)}", f"owner {owner}")
+        lines.append(f'\t{name} = "{owner}"')
+    lines.append(")")
     for key_name, key in contract["keys"].items():
         lines.append("")
         lines.extend(_render_go_key(key_name, key, declare))
+    lines.append("")
+    lines.extend(
+        _go_comment(
+            f"{declare('Owners', 'the owners')} is which repository writes each key and channel (its value, in the"
+            " shape its type says), by its name in the contract (`spotify_top`, not SpotifyTop): countdown-server,"
+            " countdown, or both, where both write it. Deleting a key isn't writing it: the broker deletes a device's"
+            " keys whoever owns them.",
+            [],
+        )
+    )
+    lines.append("var Owners = map[string][]string{")
+    lines.extend(
+        f'\t"{key_name}": {{{", ".join(_go_name(f"owner_{owner}") for owner in key_owners(key))}}},'
+        for key_name, key in contract["keys"].items()
+    )
+    lines.append("}")
     body = "\n".join(lines) + "\n"
     if "sha1Hex(" in body:
         body += (
@@ -481,6 +511,7 @@ def package_files(contract: dict[str, Any]) -> dict[str, str]:
     files["models.py"] = written_as_named(files["models.py"]) + tagged_unions(document)
     files["__init__.py"] = render_init(contract)
     files["keys.py"] = render_keys(contract)
+    files["internal.py"] = render_internal(contract)
     files["scripts.py"] = render_scripts(contract)
     files = {name: ruff(text, name) if name.endswith(".py") else text for name, text in files.items()}
     files["store.d.ts"] = biome(typescript(document), "store.d.ts")
@@ -564,6 +595,7 @@ def reference_document(contract: dict[str, Any], version: str | None = None) -> 
         facts = {
             "Value": f"`{key['value']}`, a Redis {key['redis']} ({key['encoding']})",
             "TTL": None if key["redis"] == "channel" else ttl,
+            "Owner": ", ".join(f"`{owner}`" for owner in key_owners(key)),
             "Written by": key["written_by"],
             "Read by": key["read_by"],
             "Examples": ", ".join(f"`{name}`" for name in key.get("examples", [])),
@@ -578,6 +610,13 @@ def reference_document(contract: dict[str, Any], version: str | None = None) -> 
             "Returns": script["returns"],
         }
         parts += [f"### `{script['file']}`", script["description"], _facts(facts)]
+    # The internal API's routes, beside the devices': here only, where nothing is written from them.
+    internal = contract.get("internal", {})
+    if internal:
+        parts += ["## The broker's internal API", internal["description"]]
+        document["paths"] = {**document["paths"], **_as_components(internal["paths"])}
+        schemes = document["components"]["securitySchemes"]
+        document["components"]["securitySchemes"] = {**schemes, **internal["securitySchemes"]}
     document["info"]["description"] = "\n\n".join(parts)
     return document
 
@@ -928,6 +967,7 @@ It also has the broker's HTTP routes for its devices' config, whose models are i
 - countdown_api.keys: every key and channel, its TTL, and the subscription sources;
 - countdown_api.models: a Pydantic model of every value;
 - countdown_api.scripts: the Lua scripts both sides run, with their SHA1s;
+- countdown_api.internal: the broker's internal API, which only its providers call;
 - countdown_api.fixtures: the canonical examples, which both sides' tests check against.
 
 store.json, beside this, is the contract itself (store.yaml, as JSON).
@@ -957,10 +997,38 @@ def render_keys(contract: dict[str, Any]) -> str:
         lines.extend(_comment(f"{source}: {about}"))
         lines.append(f"{_constant(source)} = {source!r}")
     lines.append(f"SOURCES = ({', '.join(_constant(source) for source in contract['sources'])},)")
+    lines.append("")
+    lines.append("# The repositories that write the store, as OWNERS names them.")
+    lines.extend(f"OWNER_{_constant(owner)} = {owner!r}" for owner in OWNERS)
     for name, key in contract["keys"].items():
         lines.extend(["", ""])
         lines.extend(_render_key(name, key))
+    lines.extend(["", ""])
+    lines.extend(
+        _comment(
+            "Which repository writes each key and channel (its value, in the shape its schema says), by its name here:"
+            " countdown-server, countdown, or both, where both write it. Deleting a key isn't writing it: the broker"
+            " deletes a device's keys whoever owns them. So a repository's tests can check that each key it writes is"
+            " one it owns."
+        )
+    )
+    lines.append("OWNERS: dict[str, tuple[str, ...]] = {")
+    lines.extend(
+        f"    {name!r}: ({''.join(f'OWNER_{_constant(owner)}, ' for owner in key_owners(key))}),"
+        for name, key in contract["keys"].items()
+    )
+    lines.append("}")
     return "\n".join(lines) + "\n"
+
+
+def key_owners(key: dict[str, Any]) -> tuple[str, ...]:
+    """Return the repositories that own `key` (its `owner`: one, or a list), in OWNERS' order; fail on any other."""
+    owner = key.get("owner")
+    owners = owner if isinstance(owner, list) else [owner]
+    if not owners or len(set(owners)) != len(owners) or not set(owners) <= set(OWNERS):
+        msg = f"{key['pattern']}: owner {owner!r} isn't one of {OWNERS}, or a list of them"
+        raise ValueError(msg)
+    return tuple(name for name in OWNERS if name in owners)
 
 
 def _render_key(name: str, key: dict[str, Any]) -> list[str]:
@@ -1025,10 +1093,119 @@ def _about(key: dict[str, Any]) -> list[str]:
     elif key["redis"] != "channel":
         value += ", with no TTL"
     paragraphs = [key["description"], value + "."]
-    paragraphs.append(f"Written by {key['written_by']}. Read by {key['read_by']}.")
+    owners = " and ".join(key_owners(key))
+    paragraphs.append(f"Written by {key['written_by']}. Read by {key['read_by']}. Owned by {owners}.")
     if key.get("examples"):
         paragraphs.append(f"Example: countdown_api.fixtures, {', '.join(key['examples'])}.")
     return paragraphs
+
+
+def render_internal(contract: dict[str, Any]) -> str:
+    """Return internal.py: an Operation per route of the broker's internal API (`internal`), and OPERATIONS.
+
+    Each is a constant named by its operationId (getNrkToken is GET_NRK_TOKEN), with its path builder and the models
+    (countdown_api.models) of what it takes and answers.
+    """
+    internal = contract["internal"]
+    scheme = next(iter(internal["securitySchemes"]))
+    lines = [
+        HEADER,
+        '"""The broker\'s internal API: the routes its providers call, which no device does.',
+        "",
+        *_wrap(" ".join(internal["description"].split()), ""),
+        "",
+        "Each route is an Operation here, named by its operationId (`GET_NRK_TOKEN`), with its path builder",
+        "(`GET_NRK_TOKEN.path(owner_id=owner)`) and the models of what it takes and answers; OPERATIONS has them all.",
+        '"""',
+        "",
+        "from dataclasses import dataclass",
+        "from typing import TYPE_CHECKING",
+        "from urllib.parse import quote",
+        "",
+        "from countdown_api import models",
+        "",
+        "if TYPE_CHECKING:",
+        "    from pydantic import BaseModel",
+        "",
+        "# What every path of the internal API starts with.",
+        f"PATH_PREFIX = {posixpath.commonpath(list(internal['paths']))!r}",
+        "# What every answer's Cache-Control is, a refusal's too.",
+        'CACHE_CONTROL = "no-store"',
+        "",
+        "",
+        "@dataclass(frozen=True)",
+        "class Operation:",
+        '    """A route of the internal API: its method and path, its caller, and the models it takes and answers."""',
+        "",
+        "    operation_id: str",
+        "    # In capitals: GET, POST, DELETE.",
+        "    method: str",
+        "    # Each path parameter in braces, as store.yaml has it: /internal/providers/nrk/owners/{owner_id}/token.",
+        "    path_template: str",
+        "    # The path parameters, in order.",
+        "    params: tuple[str, ...]",
+        "    # The provider that calls it: its path's segment after PATH_PREFIX (music, nrk, ...).",
+        "    provider: str",
+        "    # The model of its JSON body, None for a route that takes none; request_required, whether it's required.",
+        "    request: type[BaseModel] | None",
+        "    request_required: bool",
+        "    # Each status it answers with the model of its JSON body, None for one with none (a 204).",
+        "    responses: dict[int, type[BaseModel] | None]",
+        "",
+        "    def path(self, **params: str) -> str:",
+        '        """Return its path with `params` in it, each quoted: `path(owner_id="o-1")`."""',
+        "        if set(params) != set(self.params):",
+        '            msg = f"{self.operation_id} takes {self.params}, not {tuple(params)}"',
+        "            raise TypeError(msg)",
+        '        return self.path_template.format(**{name: quote(value, safe="") for name, value in params.items()})',
+    ]
+    names = []
+    for path, item in internal["paths"].items():
+        for method in _HTTP_METHODS:
+            if method not in item:
+                continue
+            operation = item[method]
+            if operation.get("security") != [{scheme: []}]:
+                msg = f"{operation['operationId']}: an internal route takes {scheme}, and nothing else"
+                raise ValueError(msg)
+            name = _constant(re.sub(r"(?<!^)(?=[A-Z])", "_", operation["operationId"]))
+            names.append(name)
+            params = tuple(_PARAM.findall(path))
+            body = operation.get("requestBody")
+            responses = ", ".join(
+                f"{int(status)}: {_internal_model(response)}" for status, response in operation["responses"].items()
+            )
+            lines.extend(["", ""])
+            lines.extend(_comment(f"{method.upper()} {path}: {' '.join(operation['summary'].split())}"))
+            lines.extend(
+                [
+                    f"{name} = Operation(",
+                    f"    operation_id={operation['operationId']!r},",
+                    f"    method={method.upper()!r},",
+                    f"    path_template={path!r},",
+                    f"    params=({''.join(f'{param!r}, ' for param in params)}),",
+                    f"    provider={operation['x-provider']!r},",
+                    f"    request={_internal_model(body) if body else None},",
+                    f"    request_required={bool(body and body.get('required'))},",
+                    f"    responses={{{responses}}},",
+                    ")",
+                ]
+            )
+    lines.extend(
+        ["", "", "# Every route of the internal API, in store.yaml's order.", f"OPERATIONS = ({', '.join(names)},)"]
+    )
+    return "\n".join(lines) + "\n"
+
+
+def _internal_model(body: dict[str, Any]) -> str:
+    """Return the model of a request body's or response's JSON, as Python (`models.InternalNrkToken`), or None."""
+    content = body.get("content", {})
+    if not content:
+        return "None"
+    if list(content) != ["application/json"] or "$ref" not in content["application/json"]["schema"]:
+        msg = f"an internal route takes and answers JSON of a schema in $defs, not {content}"
+        raise ValueError(msg)
+    return f"models.{content['application/json']['schema']['$ref'].removeprefix('#/$defs/')}"
 
 
 def render_scripts(contract: dict[str, Any]) -> str:

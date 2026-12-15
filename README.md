@@ -12,6 +12,9 @@ It also has the broker's HTTP routes for its devices (see [The devices' routes](
 device, and reading and saving a device's config. A device is an e-paper screen (`epaper`) or a touchscreen
 (`touchscreen`), its config's `type`. So the contract covers both: the Redis keys, and the devices' HTTP API.
 
+And the broker's internal API (see [The broker's internal API](#the-brokers-internal-api)): the routes its providers
+call for the devices to fetch for and their tokens, which no device calls.
+
 ## What's in the contract
 
 | key | Redis type | value (schema) | TTL | written by | read by |
@@ -29,8 +32,8 @@ device, and reading and saving a device's config. A device is an e-paper screen 
 | `v1:spotify-top:<device id>` | string, JSON | `StoredTop` | 7,200 s | the broker's music provider | the Spotify area |
 | `v1:art:<sha1 of the URL>` | string, bytes | `AlbumArt` | 300 s | the broker's music provider | the Spotify area |
 | `v1:developer:<device id>` | string, JSON | `StoredDeveloper` | 900 s | the broker's developer provider | the developer panel |
-| `v1:parcels:<device id>` | string, JSON | `ParcelList` | 43,200 s | the parcel provider | the parcels panel and notices, the broker's `getNotices` |
-| `v1:parcels-status:<device id>` | string | `ParcelsLinkStatus` | 86,400 s | the parcel provider | the broker |
+| `v1:parcels:<device id>` | string, JSON | `ParcelList` | 43,200 s | the broker's parcel provider | the parcels panel and notices, the broker's `getNotices` |
+| `v1:parcels-status:<device id>` | string | `ParcelsLinkStatus` | 86,400 s | the broker's parcel provider | the broker |
 | `v1:podcasts:<device id>` | string, JSON | `StoredPodcasts` | 21,600 s | the broker's NRK provider | the broker's `getPodcasts` and getFeed |
 | `v1:pace:<source>:<id>` | string | `Pace` (seconds) | 60 s | any bursty provider | the broker |
 | `v1:departures:<stop id>` | string, JSON | `StopDepartures` | 120 s | countdown's TfL, Entur, MTA and LA Metro providers | the arrivals panels, the broker's `getArrivals` |
@@ -51,7 +54,15 @@ device, and reading and saving a device's config. A device is an e-paper screen 
 | `v1:notices:nws:<place>` | string, JSON | `StoredNwsAlerts` | 1,800 s | countdown's NWS provider | the notice board, the broker's `getNotices` |
 | `v1:notices:mta-alerts` | string, JSON | `StoredMtaAlerts` | 600 s | countdown's MTA alerts provider | the notice board, the broker's `getNotices` |
 | `v1:bins:<sha1 of the address>` | string, JSON | `StoredBinCollections` | 129,600 s | countdown's bins provider | the notice board, the broker's `getNotices` |
-| `v1:bikes:<position>` | string, JSON | `StoredBikes` | 180 s | the bike-share provider | the bikes card and Bikes tab, through the broker's `getBikes` |
+| `v1:bikes:<position>` | string, JSON | `StoredBikes` | 180 s | countdown's bike-share provider | the bikes card and Bikes tab, through the broker's `getBikes` |
+
+Each key's `owner` in `store.yaml` is the repository that writes it, for a check rather than a reader: `countdown-server`
+(the broker and its providers), `countdown` (the render pool and its providers), or both (`v1:render:jobs` and
+`v1:render:queued`, which the enqueue script both run writes, and `v1:pace:*`). Writing a key is writing its value;
+deleting one isn't, as the broker deletes a device's keys whoever owns them when an account goes or the device changes
+hands. `countdown_api.keys.OWNERS` has it by key (`keys.OWNERS["energy"] == ("countdown-server",)`), so each
+repository's tests can check that every key it writes is one it owns, and a provider that moves from one to the other
+moves its keys' `owner` in the same change.
 
 `store.yaml` says more about each (its `keys`), and about the subscription sources (`sources`). The schemas (its
 `$defs`) are JSON Schema 2020-12. The values that are the upstream service's own answer (Glowmarkt's readings,
@@ -174,6 +185,37 @@ a touchscreen no `format`. The headers only write JSON: a screen reads an answer
 body, so there is no model of an answer and no JSON library. Which routes get a function is `CPP_OPERATIONS` in
 `generate.py`.
 
+### The broker's internal API
+
+The routes the broker's providers call for what only its database has (which devices to fetch for, with their owners'
+keys) and for the tokens it renews itself (Spotify's, NRK's, Apple Music's), so no provider opens the database and the
+secrets that renew a token never leave the broker. They are `store.yaml`'s `internal`, apart from the devices' `paths`
+on purpose: nothing a device's client is written from (store.d.ts's routes, `client.ts`, `cpp/countdown_api`) has them,
+and a check of `paths` (countdown-server's contract test) doesn't see them.
+
+| route | takes | answers | provider |
+| --- | --- | --- | --- |
+| `GET /internal/providers/bikes-map/positions` | | `InternalBikesMapPositions` | the bikes map, which stays in countdown-server |
+| `GET /internal/providers/developer/targets` | | `InternalDeveloperTargets` | developer |
+| `GET /internal/providers/parcel/targets` | | `InternalParcelTargets` | parcel |
+| `GET /internal/providers/glow/targets` | | `InternalGlowTargets` | glow |
+| `GET /internal/providers/nrk/targets` | | `InternalNrkTargets` | NRK |
+| `POST /internal/providers/nrk/owners/{owner_id}/token` | `InternalNrkTokenRequest` (optional) | `InternalNrkToken`; 400, 404 `not_linked`, 502 | NRK |
+| `GET /internal/providers/music/targets` | | `InternalMusicTargets` | music |
+| `POST /internal/providers/music/devices/{device_id}/spotify-token` | `InternalSpotifyTokenRequest` (optional) | `InternalSpotifyToken`; 400, 404 `not_linked`, 502 | music |
+| `POST /internal/providers/music/devices/{device_id}/apple-music-token` | | `InternalAppleMusicTokens`; 404 `not_configured` or `not_linked` | music |
+| `DELETE /internal/providers/music/devices/{device_id}/apple-music-token` | | 204; 404 `not_linked` | music |
+| `POST /internal/providers/music/devices/{device_id}/apple-music-plays` | `InternalAppleMusicPlays` | `InternalAppleMusicTop`; 400, 404 `not_linked` | music |
+
+Every route takes `Authorization: Bearer <INTERNAL_API_TOKEN>` (`internal.securitySchemes.internalToken`): 401
+`unauthorized` without it, and 503 while the broker has none set. Every answer is `Cache-Control: no-store`, and every
+refusal an `InternalError`. Only the providers reach it: the broker's own on the compose network, countdown's on the
+broker's internal port, on the host's loopback; Caddy answers 404 for `/internal` on every public name.
+`countdown_api.internal` has an `Operation` per route, named by its operationId (`internal.GET_NRK_TOKEN`), with its
+path builder (`internal.GET_NRK_TOKEN.path(owner_id=owner)`) and the models it takes and answers by status, and
+`internal.OPERATIONS` has them all. `internal_providers.json` is their example. The models are in `countdown_api.models`
+with the rest, each named `Internal...`, and so in `store.d.ts` and the Go types too, as types alone.
+
 ### A device's config
 
 `ConfigResponse` is a device's config as a few flat fields and a section per panel, each section its own schema
@@ -222,11 +264,12 @@ shows a notice asks a model.
 
 ## The package
 
-    from countdown_api import fixtures, keys, models, scripts
+    from countdown_api import fixtures, internal, keys, models, scripts
 
 | module | what it is |
 | --- | --- |
-| `countdown_api.keys` | a builder per key (`keys.config(device_id)`), or a constant for one with no parameter (`keys.RENDER_JOBS`), each TTL (`keys.PAIRING_TTL_S`, `keys.RENDER_QUEUED_TTL_MS`), each key's prefix for a SCAN (`keys.CONFIG_PREFIX`), and the subscription sources (`keys.SOURCES`) |
+| `countdown_api.keys` | a builder per key (`keys.config(device_id)`), or a constant for one with no parameter (`keys.RENDER_JOBS`), each TTL (`keys.PAIRING_TTL_S`, `keys.RENDER_QUEUED_TTL_MS`), each key's prefix for a SCAN (`keys.CONFIG_PREFIX`), the subscription sources (`keys.SOURCES`), and which repository writes each key (`keys.OWNERS`) |
+| `countdown_api.internal` | the broker's internal API: an `Operation` per route, with its path builder and models (`internal.LIST_GLOW_TARGETS`), and `internal.OPERATIONS` |
 | `countdown_api.models` | a Pydantic model (or a type alias) of every schema: `ConfigResponse`, `EpaperConfig`, `FrameRecord`, ... |
 | `countdown_api.scripts` | the Lua scripts: `scripts.ENQUEUE.source`, `.sha1`, and what its `keys` and `args` are |
 | `countdown_api.messages` | the words: `messages.catalog("en")["notice.line.title"]`, `messages.load("notices.json")`, `messages.LANGUAGES` |
@@ -255,8 +298,8 @@ import countdownapi "github.com/nvorkinn/countdown-api/go/countdownapi"
 
 `go/countdownapi/keys` is `countdown_api.keys` in Go, with nothing but the standard library: a builder per key
 (`keys.Bikes(position)`), a constant per key or channel with no parameter (`keys.SubChanged`), each key's prefix for a
-SCAN (`keys.ConfigPrefix`), each TTL as a `time.Duration` (`keys.BikesTTL`), and the sources (`keys.SourceBikes`, a
-`keys.Source`, which `keys.Subscription` takes; `keys.Sources`). It is a package of its own because a key and a type
+SCAN (`keys.ConfigPrefix`), each TTL as a `time.Duration` (`keys.BikesTTL`), the sources (`keys.SourceBikes`, a
+`keys.Source`, which `keys.Subscription` takes; `keys.Sources`), and each key's owners (`keys.Owners`). It is a package of its own because a key and a type
 can share a name (`weather`, `Weather`).
 
 Every generated file starts with an `@generated` line, which most tools and reviews read as "don't edit".
@@ -314,7 +357,7 @@ It needs Java (for openapi-generator) and Go (for oapi-codegen) as well.
 [`generate.py`](generate.py) writes `models.py` with [openapi-codegen](https://github.com/nvorkinn/openapi-codegen) (a
 release of it, whose hash `uv.lock` records), handed the contract's schemas as an OpenAPI document's components: JSON
 Schema 2020-12 is what OpenAPI 3.1's schemas are. `store.d.ts` comes from openapi-typescript (pinned in
-`package.json`/`package-lock.json`), from the same OpenAPI document. It writes `keys.py`, `scripts.py`, `store.json` and
+`package.json`/`package-lock.json`), from the same OpenAPI document. It writes `keys.py`, `internal.py`, `scripts.py`, `store.json` and
 `__init__.py` itself, from the same file, and runs `ruff check --fix` and `ruff format` on the Python and `biome check
 --write` on `store.d.ts` and `store.json`. The C++ headers in `cpp/countdown_api` come from
 [openapi-generator](https://github.com/OpenAPITools/openapi-generator) (its command pinned in `package.json`, its own

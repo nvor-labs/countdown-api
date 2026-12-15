@@ -7,13 +7,17 @@ import pytest
 from contract_helpers import ROOT, contract
 from pydantic import TypeAdapter
 
-from countdown_api import fixtures, keys, models
+from countdown_api import fixtures, internal, keys, models
 
 DEFS = contract()["$defs"]
 KEYS = contract()["keys"]
 SCRIPTS = contract()["scripts"]
 PATHS = contract()["paths"]
 OPERATIONS = {(path, method): operation for path, item in PATHS.items() for method, operation in item.items()}
+INTERNAL = contract()["internal"]
+INTERNAL_OPERATIONS = {
+    (path, method): operation for path, item in INTERNAL["paths"].items() for method, operation in item.items()
+}
 
 
 @pytest.mark.parametrize("name", sorted(DEFS))
@@ -90,6 +94,7 @@ def test_each_routes_schemas_security_and_examples_exist(path: str, method: str)
 def test_every_example_is_some_keys_or_routes() -> None:
     used = {example for key in KEYS.values() for example in key.get("examples", [])}
     used |= {example for operation in OPERATIONS.values() for example in operation.get("x-examples", [])}
+    used |= {example for operation in INTERNAL_OPERATIONS.values() for example in operation.get("x-examples", [])}
     assert set(fixtures.names()) == used
 
 
@@ -295,3 +300,138 @@ def test_a_config_with_fields_a_newer_server_adds_still_validates() -> None:
     parsed = TypeAdapter(models.ConfigResponse).validate_python(newer)
 
     assert parsed == TypeAdapter(models.ConfigResponse).validate_python(config)
+
+
+# --- who owns each key ---------------------------------------------------------------------------------------------
+
+REPOSITORIES = ("countdown-server", "countdown")
+
+
+@pytest.mark.parametrize("name", sorted(KEYS))
+def test_each_key_is_owned_by_a_repository_or_both(name: str) -> None:
+    owner = KEYS[name]["owner"]
+    owners = owner if isinstance(owner, list) else [owner]
+    assert owners, name
+    assert len(set(owners)) == len(owners), name
+    assert set(owners) <= set(REPOSITORIES), name
+    assert keys.OWNERS[name] == tuple(repository for repository in REPOSITORIES if repository in owners)
+
+
+def test_owners_has_every_key_and_nothing_else() -> None:
+    assert list(keys.OWNERS) == list(KEYS)
+    assert (keys.OWNER_COUNTDOWN_SERVER, keys.OWNER_COUNTDOWN) == REPOSITORIES
+
+
+def test_the_owners_are_who_writes_each_key_today() -> None:
+    # The broker's own keys, and its six providers' (glow, music, developer, parcel, NRK, and the bikes map, which
+    # writes no key): still countdown-server's, until a provider moves to countdown in the PR that changes its keys
+    # here.
+    both = {"render_jobs", "render_queued", "pace"}
+    server = {
+        "subscription",
+        "sub_changed",
+        "config",
+        "pairing",
+        "render_screens",
+        "background_place",
+        "energy",
+        "spotify",
+        "spotify_top",
+        "album_art",
+        "developer",
+        "parcels",
+        "parcels_status",
+        "podcasts",
+    }
+    assert {name for name, owners in keys.OWNERS.items() if len(owners) > 1} == both
+    assert {name for name, owners in keys.OWNERS.items() if owners == (keys.OWNER_COUNTDOWN_SERVER,)} == server
+    assert {name for name, owners in keys.OWNERS.items() if owners == (keys.OWNER_COUNTDOWN,)} == set(
+        KEYS
+    ) - both - server
+
+
+# --- the broker's internal API -------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("path", "method"), sorted(INTERNAL_OPERATIONS))
+def test_each_internal_route_is_its_providers_behind_the_internal_token(path: str, method: str) -> None:
+    operation = INTERNAL_OPERATIONS[path, method]
+    assert method in {"get", "post", "delete"}
+    assert path.startswith(f"{internal.PATH_PREFIX}/{operation['x-provider']}/")
+    assert operation["security"] == [{"internalToken": []}]
+    assert set(INTERNAL["securitySchemes"]) == {"internalToken"}
+    refs = _refs(operation)
+    assert all(ref.removeprefix("#/$defs/") in DEFS for ref in refs), refs
+    # Only the internal API's own schemas, and the store's it answers in (a device id, a show's id, the top lists).
+    assert {ref.removeprefix("#/$defs/") for ref in refs} - {"DeviceId"} <= {
+        name for name in DEFS if name.startswith("Internal")
+    }
+    responses = operation["responses"]
+    for status in ("401", "503"):
+        assert responses[status]["content"]["application/json"]["schema"] == {"$ref": "#/$defs/InternalError"}
+    for status, response in responses.items():
+        if status.startswith("2"):
+            assert response["headers"]["Cache-Control"]["schema"]["const"] == "no-store", status
+        else:
+            assert response["content"]["application/json"]["schema"] == {"$ref": "#/$defs/InternalError"}, status
+    assert operation["x-examples"]
+    for example in operation["x-examples"]:
+        assert fixtures.path(example).is_file()
+
+
+def test_the_internal_routes_are_what_they_were() -> None:
+    # What countdown-server serves under /internal/providers, and its providers call.
+    assert sorted(INTERNAL_OPERATIONS) == [
+        ("/internal/providers/bikes-map/positions", "get"),
+        ("/internal/providers/developer/targets", "get"),
+        ("/internal/providers/glow/targets", "get"),
+        ("/internal/providers/music/devices/{device_id}/apple-music-plays", "post"),
+        ("/internal/providers/music/devices/{device_id}/apple-music-token", "delete"),
+        ("/internal/providers/music/devices/{device_id}/apple-music-token", "post"),
+        ("/internal/providers/music/devices/{device_id}/spotify-token", "post"),
+        ("/internal/providers/music/targets", "get"),
+        ("/internal/providers/nrk/owners/{owner_id}/token", "post"),
+        ("/internal/providers/nrk/targets", "get"),
+        ("/internal/providers/parcel/targets", "get"),
+    ]
+
+
+def test_no_internal_route_reaches_a_devices_client() -> None:
+    """The internal API is in no device's route list: not `paths`, so not store.d.ts's routes, client.ts or api.h."""
+    ids = {operation["operationId"] for operation in INTERNAL_OPERATIONS.values()}
+    assert not ids & {operation["operationId"] for operation in OPERATIONS.values()}
+    assert not set(INTERNAL["paths"]) & set(PATHS)
+    assert not [path for path in PATHS if path.startswith("/internal")]
+    assert not set(INTERNAL["securitySchemes"]) & set(contract()["securitySchemes"])
+    generated = [ROOT / "src" / "countdown_api" / name for name in ("client.ts", "store.d.ts")]
+    generated += sorted((ROOT / "cpp" / "countdown_api").glob("*.h"))
+    for file in generated:
+        text = file.read_text(encoding="utf-8")
+        assert "/internal" not in text, file.name
+        # As a route (store.d.ts's `operations`) or a function (client.ts, api.h); a schema's description may name it.
+        assert not [operation_id for operation_id in ids if re.search(rf"\b{operation_id}(Url)?\s*[:(]", text)], (
+            file.name
+        )
+
+
+def test_internal_py_is_the_internal_routes() -> None:
+    found = {(operation.path_template, operation.method.lower()): operation for operation in internal.OPERATIONS}
+    assert list(found) == list(INTERNAL_OPERATIONS)
+    for key, operation in found.items():
+        spec = INTERNAL_OPERATIONS[key]
+        assert operation.operation_id == spec["operationId"]
+        assert operation.provider == spec["x-provider"]
+        assert operation.params == tuple(re.findall(r"\{(\w+)\}", operation.path_template))
+        assert sorted(operation.responses) == sorted(int(status) for status in spec["responses"])
+        body = spec.get("requestBody")
+        assert operation.request_required == bool(body and body.get("required"))
+        assert (operation.request is None) == (body is None)
+
+
+def test_an_internal_routes_path_has_its_parameters_quoted() -> None:
+    assert internal.GET_NRK_TOKEN.path(owner_id="owner/1") == "/internal/providers/nrk/owners/owner%2F1/token"
+    assert internal.LIST_NRK_TARGETS.path() == "/internal/providers/nrk/targets"
+    with pytest.raises(TypeError):
+        internal.GET_NRK_TOKEN.path()
+    with pytest.raises(TypeError):
+        internal.GET_NRK_TOKEN.path(owner_id="o", device_id="d")

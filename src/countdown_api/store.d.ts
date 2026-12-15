@@ -2718,6 +2718,144 @@ export interface components {
      * @description A clip's WebM file, its own bytes as they were sent (getClipMedia).
      */
     ClipMedia: string;
+    /** @description What the internal API answers with a refusal: what went wrong, as a code for the provider to act on (`unauthorized`, `not_linked`, `not_configured`, `bad_request`, `nrk_unavailable`, `spotify_unavailable`), or, for a music route's 400, a sentence saying which field is wrong. Each route's responses say which it answers. Never a token, a key or anything the request sent. */
+    InternalError: {
+      error: string;
+    };
+    /** @description The positions to keep a bikes map for (listBikesMapPositions), each a member of v1:sub:bikes. */
+    InternalBikesMapPositions: {
+      /** @description Each as v1:sub:bikes has it, latitude and longitude rounded to 4 decimal places and joined by a comma ("40.7580,-73.9855"), in order. Never logged. */
+      positions: string[];
+    };
+    /** @description The devices the developer provider fetches for (listDeveloperTargets). */
+    InternalDeveloperTargets: {
+      /** @description By device id. */
+      targets: components["schemas"]["InternalDeveloperTarget"][];
+    };
+    /** @description A device with the developer panel on, and its owner's GitHub token. */
+    InternalDeveloperTarget: {
+      device_id: components["schemas"]["DeviceId"];
+      /** @description The owner's GitHub token, decrypted; null when they gave none. Never logged. */
+      github_token: string | null;
+    };
+    /** @description The screens the parcel provider polls Parcel for (listParcelTargets). */
+    InternalParcelTargets: {
+      /** @description By device id. */
+      targets: components["schemas"]["InternalParcelTarget"][];
+    };
+    /** @description A screen showing parcels, its owner's Parcel API key, and which parcels it shows. */
+    InternalParcelTarget: {
+      device_id: components["schemas"]["DeviceId"];
+      /** @description The owner's Parcel API key, decrypted. Never logged. */
+      api_key: string;
+      /** @description The IANA time zone the screen goes by (Europe/London): its postcode's, else its first stop's, else London's; what "today" is for `days_ahead`. */
+      timezone: string;
+      /** @description How many hours a parcel seen delivered stays (0, not kept), as the config's Parcels has it. */
+      kept_hours: number;
+      /** @description Which dated parcels show, by the day they're due, as the config's Parcels has it: today (0), by tomorrow (1), by the day after (2), or any day (null). */
+      days_ahead: number | null;
+    };
+    /** @description The Glowmarkt accounts the glow provider fetches energy readings with (listGlowTargets). */
+    InternalGlowTargets: {
+      /** @description By device id. */
+      targets: components["schemas"]["InternalGlowTarget"][];
+    };
+    /** @description A device showing energy, and its owner's Glowmarkt account. */
+    InternalGlowTarget: {
+      device_id: components["schemas"]["DeviceId"];
+      /** @description The account's username (an email address). Never logged. */
+      username: string;
+      /** @description The account's password, decrypted. Never logged. */
+      password: string;
+      /** @description The IANA time zone the screen goes by (Europe/London), which the readings are asked for in (StoredEnergy's zone). */
+      timezone: string;
+    };
+    /** @description The touchscreens the NRK provider reads podcasts for (listNrkTargets). */
+    InternalNrkTargets: {
+      /** @description By device id. */
+      targets: components["schemas"]["InternalNrkTarget"][];
+    };
+    /** @description A touchscreen with podcasts on whose owner has NRK linked. */
+    InternalNrkTarget: {
+      device_id: components["schemas"]["DeviceId"];
+      /** @description Its owner's id, which getNrkToken takes. An owner's touchscreens share it. */
+      owner_id: string;
+      /** @description The shows pinned to it, in its owner's order (TouchscreenPodcasts' pinned); empty for none. */
+      pinned: components["schemas"]["NrkPodcastId"][];
+    };
+    /** @description What getNrkToken may be asked; the whole body may be left out. */
+    InternalNrkTokenRequest: {
+      /**
+       * @description Renew it even if it isn't about to expire, as NRK refused the last one.
+       * @default false
+       */
+      renew: boolean;
+    };
+    /** @description An access token for an owner's NRK (getNrkToken). The session's cookies, which renew it, aren't here. */
+    InternalNrkToken: {
+      /** @description The token, sent to NRK as Authorization Bearer. Never logged. */
+      access_token: string;
+      /** @description The owner's id at NRK, which its personal routes (favourites, progress) take. Never logged. */
+      nrk_user_id: string;
+    };
+    /**
+     * @description A music service a screen shows, as the music provider fetches it.
+     * @enum {string}
+     */
+    InternalMusicService: "spotify" | "apple_music";
+    /** @description The screens the music provider fetches for (listMusicTargets). */
+    InternalMusicTargets: {
+      /** @description By device id. */
+      targets: components["schemas"]["InternalMusicTarget"][];
+    };
+    /** @description A screen with music on, and which services to fetch for it. */
+    InternalMusicTarget: {
+      device_id: components["schemas"]["DeviceId"];
+      /** @description `spotify` when it's switched on and linked, `apple_music` when it's switched on (connected or not), in that order. */
+      services: components["schemas"]["InternalMusicService"][];
+    };
+    /** @description What getSpotifyProviderToken may be asked; the whole body may be left out. */
+    InternalSpotifyTokenRequest: {
+      /**
+       * @description Refresh it even if it isn't about to expire, as Spotify refused the one given.
+       * @default false
+       */
+      force_refresh: boolean;
+    };
+    /** @description An access token for the screen's owner's Spotify (getSpotifyProviderToken), without its refresh token, which never leaves the broker. */
+    InternalSpotifyToken: {
+      /** @description The token, sent to Spotify as Authorization Bearer. Never logged. */
+      access_token: string;
+    };
+    /** @description The tokens Apple Music's web API takes for the screen's owner (getAppleMusicTokens). */
+    InternalAppleMusicTokens: {
+      /** @description A MusicKit developer token (a JWT), signed by the broker, sent as Authorization Bearer. */
+      developer_token: string;
+      /** @description The owner's Music User Token, sent as Music-User-Token. Never logged. */
+      user_token: string;
+    };
+    /** @description One of Apple's song resources, as /me/recent/played/tracks answers it: its `id`, and its `attributes` (what the top lists name it by and show it with), the rest as Apple has it (its `type`, `href`), which the broker ignores. */
+    InternalAppleMusicSong: {
+      id: string;
+      attributes?: Record<string, never>;
+    } & {
+      [key: string]: unknown;
+    };
+    /** @description What logAppleMusicPlays is sent. */
+    InternalAppleMusicPlays: {
+      /** @description Apple's recently played tracks, newest first, as it answered them; empty when it answered none. */
+      songs: components["schemas"]["InternalAppleMusicSong"][];
+      /**
+       * @description Whether to answer the top lists too; they're wanted every half hour, not every read.
+       * @default true
+       */
+      top: boolean;
+    };
+    /** @description What logAppleMusicPlays answers. */
+    InternalAppleMusicTop: {
+      /** @description The owner's top tracks and artists counted from their play log, by Spotify's time range ("long_term", "short_term"), five of each, as v1:spotify-top's `apple_music` holds them; null when `top` was false. */
+      top: components["schemas"]["MusicTopLists"] | null;
+    };
   };
   responses: never;
   parameters: never;
@@ -2887,6 +3025,27 @@ export type ClipSent = components["schemas"]["ClipSent"];
 export type Clip = components["schemas"]["Clip"];
 export type ClipInbox = components["schemas"]["ClipInbox"];
 export type ClipMedia = components["schemas"]["ClipMedia"];
+export type InternalError = components["schemas"]["InternalError"];
+export type InternalBikesMapPositions = components["schemas"]["InternalBikesMapPositions"];
+export type InternalDeveloperTargets = components["schemas"]["InternalDeveloperTargets"];
+export type InternalDeveloperTarget = components["schemas"]["InternalDeveloperTarget"];
+export type InternalParcelTargets = components["schemas"]["InternalParcelTargets"];
+export type InternalParcelTarget = components["schemas"]["InternalParcelTarget"];
+export type InternalGlowTargets = components["schemas"]["InternalGlowTargets"];
+export type InternalGlowTarget = components["schemas"]["InternalGlowTarget"];
+export type InternalNrkTargets = components["schemas"]["InternalNrkTargets"];
+export type InternalNrkTarget = components["schemas"]["InternalNrkTarget"];
+export type InternalNrkTokenRequest = components["schemas"]["InternalNrkTokenRequest"];
+export type InternalNrkToken = components["schemas"]["InternalNrkToken"];
+export type InternalMusicService = components["schemas"]["InternalMusicService"];
+export type InternalMusicTargets = components["schemas"]["InternalMusicTargets"];
+export type InternalMusicTarget = components["schemas"]["InternalMusicTarget"];
+export type InternalSpotifyTokenRequest = components["schemas"]["InternalSpotifyTokenRequest"];
+export type InternalSpotifyToken = components["schemas"]["InternalSpotifyToken"];
+export type InternalAppleMusicTokens = components["schemas"]["InternalAppleMusicTokens"];
+export type InternalAppleMusicSong = components["schemas"]["InternalAppleMusicSong"];
+export type InternalAppleMusicPlays = components["schemas"]["InternalAppleMusicPlays"];
+export type InternalAppleMusicTop = components["schemas"]["InternalAppleMusicTop"];
 export type $defs = Record<string, never>;
 export interface operations {
   registerDevice: {

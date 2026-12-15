@@ -7,6 +7,7 @@ contract's, so a change to one that the schemas don't allow fails here, before e
 import hashlib
 import json
 import math
+import re
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -1498,3 +1499,89 @@ def test_bike_share_is_off_until_set() -> None:
     # A touchscreen from before bike share reads as off.
     before = {name: value for name, value in TOUCHSCREEN["config"].items() if name != "bikes"}
     assert check_model("TouchscreenConfig", before).bikes is None
+
+
+INTERNAL = fixtures.load("internal_providers.json")
+INTERNAL_BY_ID = {
+    operation["operationId"]: (path, method, operation)
+    for path, item in contract()["internal"]["paths"].items()
+    for method, operation in item.items()
+}
+
+
+def _answer_schema(operation: dict[str, Any], status: int) -> str | None:
+    """Return the name of the schema of what `operation` answers with `status`, or None for no body."""
+    content = operation["responses"][str(status)].get("content")
+    return content["application/json"]["schema"]["$ref"].removeprefix("#/$defs/") if content else None
+
+
+@pytest.mark.parametrize("operation_id", sorted(INTERNAL_BY_ID))
+def test_each_internal_routes_example_is_what_it_takes_and_answers(operation_id: str) -> None:
+    path, method, operation = INTERNAL_BY_ID[operation_id]
+    example = INTERNAL["operations"][operation_id]
+    # The path as called: the route's, with each parameter in it.
+    assert re.fullmatch(re.sub(r"\\\{\w+\\\}", "[^/]+", re.escape(path)), example["path"]), example["path"]
+    body = operation.get("requestBody")
+    if "request" in example:
+        check(body["content"]["application/json"]["schema"]["$ref"].removeprefix("#/$defs/"), example["request"])
+    else:
+        assert not (body and body.get("required")), f"{method.upper()} {path} needs a body"
+    schema = _answer_schema(operation, example["status"])
+    assert example["status"] // 100 == 2
+    assert ("answer" in example) == (schema is not None)
+    if schema is not None:
+        check(schema, example["answer"])
+
+
+def test_every_internal_route_has_an_example_and_its_refusals_are_its_own() -> None:
+    assert set(INTERNAL["operations"]) == set(INTERNAL_BY_ID)
+    for refusal in INTERNAL["refusals"]:
+        _, _, operation = INTERNAL_BY_ID[refusal["operation"]]
+        assert _answer_schema(operation, refusal["status"]) == "InternalError"
+        assert check("InternalError", refusal["answer"]).error
+    # The two every route answers.
+    assert {(r["status"], r["answer"]["error"]) for r in INTERNAL["refusals"]} >= {
+        (401, "unauthorized"),
+        (503, "the internal API is off"),
+    }
+
+
+def test_the_internal_targets_are_by_device_id() -> None:
+    for operation_id in ("listDeveloperTargets", "listParcelTargets", "listGlowTargets", "listNrkTargets"):
+        targets = INTERNAL["operations"][operation_id]["answer"]["targets"]
+        assert [target["device_id"] for target in targets] == sorted(target["device_id"] for target in targets)
+    targets = INTERNAL["operations"]["listMusicTargets"]["answer"]["targets"]
+    assert [target["device_id"] for target in targets] == sorted(target["device_id"] for target in targets)
+    # Spotify first, then Apple Music, as the broker lists them.
+    assert all(target["services"] in (["spotify"], ["apple_music"], ["spotify", "apple_music"]) for target in targets)
+
+
+def test_the_nrk_targets_pinned_shows_are_the_touchscreens() -> None:
+    target = INTERNAL["operations"]["listNrkTargets"]["answer"]["targets"][0]
+    assert target["device_id"] == TOUCHSCREEN["device_id"]
+    assert target["pinned"] == TOUCHSCREEN["config"]["podcasts"]["pinned"]
+
+
+def test_the_apple_music_plays_answer_the_top_lists_the_store_holds() -> None:
+    answer = INTERNAL["operations"]["logAppleMusicPlays"]["answer"]
+    assert answer["top"] == fixtures.load("music_top.json")["apple_music"]
+    top = check("InternalAppleMusicTop", {"top": None})
+    assert top.top is None
+    # Left out, the top lists are asked for.
+    assert check("InternalAppleMusicPlays", {"songs": []}).top is True
+
+
+def test_the_internal_requests_may_say_nothing() -> None:
+    assert check("InternalNrkTokenRequest", {}).renew is False
+    assert check("InternalSpotifyTokenRequest", {}).force_refresh is False
+    jsonschema = pytest.importorskip("jsonschema")
+    for name, body in (
+        ("InternalNrkTokenRequest", {"renew": "yes"}),
+        ("InternalSpotifyTokenRequest", {"force_refresh": 1}),
+        ("InternalAppleMusicPlays", {"songs": [{"name": "no id"}]}),
+        ("InternalAppleMusicPlays", {"songs": [{"id": "1", "attributes": "x"}]}),
+        ("InternalAppleMusicPlays", {"songs": [], "top": "yes"}),
+        ("InternalMusicTarget", {"device_id": CONFIG["device_id"], "services": []}),
+    ):
+        with pytest.raises(jsonschema.ValidationError):
+            check_schema(name, body)

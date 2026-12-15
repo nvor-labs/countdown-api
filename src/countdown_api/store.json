@@ -30,6 +30,7 @@
       "redis": "set",
       "value": "Subscription",
       "encoding": "text",
+      "owner": "countdown-server",
       "written_by": "the broker, on every config save, rebuilt whole from its database in one transaction",
       "read_by": "the providers, each its own source's",
       "examples": ["subscriptions.json", "weather_keys.json"],
@@ -40,6 +41,7 @@
       "redis": "channel",
       "value": "SubChanged",
       "encoding": "text",
+      "owner": "countdown-server",
       "written_by": "the broker, after replacing the subscriptions",
       "read_by": "every provider, so it needn't wait for its next tick",
       "examples": ["subscriptions.json"],
@@ -53,6 +55,7 @@
       "redis": "string",
       "value": "ConfigResponse",
       "encoding": "json",
+      "owner": "countdown-server",
       "written_by": "the broker, from its database on every config save, as it starts and every minute",
       "read_by": "the render pool",
       "examples": ["config_store.json"],
@@ -68,6 +71,7 @@
       "encoding": "json",
       "ttl_s": 600,
       "ttl": "the code's own expiry, ten minutes from when it was issued (set with PXAT to the millisecond). The broker deletes it sooner when the code is used, or the device paired, unpaired or forgotten.",
+      "owner": "countdown-server",
       "written_by": "the broker, whenever it issues a pairing code",
       "read_by": "the render pool, for the pairing screen",
       "examples": ["pairing_key.json"],
@@ -78,6 +82,7 @@
       "redis": "hash",
       "value": "RenderScreens",
       "encoding": "text",
+      "owner": "countdown-server",
       "written_by": "the broker, whole, wherever it differs, whenever it writes the configs",
       "read_by": "the render pool (the ticker, and the claim script's HGET, which drops a job for any other)",
       "examples": ["render_screens.json"],
@@ -88,6 +93,7 @@
       "redis": "list",
       "value": "RenderJobs",
       "encoding": "text",
+      "owner": ["countdown-server", "countdown"],
       "written_by": "the enqueue script, run by the broker and the render pool alike",
       "read_by": "the render workers, with BRPOP",
       "examples": ["render_queue.json"],
@@ -103,7 +109,8 @@
       "encoding": "text",
       "ttl_ms": 60000,
       "ttl": "the ticker's minute, so a worker that dies between the pop and the claim keeps the screen out of the queue for no longer than that.",
-      "written_by": "the enqueue script",
+      "owner": ["countdown-server", "countdown"],
+      "written_by": "the enqueue script, run by the broker and the render pool alike",
       "read_by": "the claim script, which deletes it",
       "examples": ["render_queue.json"],
       "description": "That a job for the screen is in the queue, holding when it was queued (Redis's clock)."
@@ -118,6 +125,7 @@
       "encoding": "bytes",
       "ttl_s": 86400,
       "ttl": "a day from the last change: a render whose frame is the record's (its etag) writes nothing and doesn't renew it.",
+      "owner": "countdown",
       "written_by": "the render pool, whole in one transaction, when the picture changes",
       "read_by": "the broker, which serves it to the screen",
       "examples": ["frame_record.json", "frame_record.bin"],
@@ -132,6 +140,7 @@
       "value": "StoredEnergy",
       "encoding": "json",
       "ttl_s": 86400,
+      "owner": "countdown-server",
       "written_by": "the broker's glow provider",
       "read_by": "the energy panel",
       "examples": ["glow_energy.json"],
@@ -146,6 +155,7 @@
       "value": "StoredPlayer",
       "encoding": "json",
       "ttl_s": 180,
+      "owner": "countdown-server",
       "written_by": "the broker's music provider",
       "read_by": "the Spotify area",
       "examples": ["music_player.json"],
@@ -160,6 +170,7 @@
       "value": "StoredTop",
       "encoding": "json",
       "ttl_s": 7200,
+      "owner": "countdown-server",
       "written_by": "the broker's music provider",
       "read_by": "the Spotify area",
       "examples": ["music_top.json"],
@@ -178,6 +189,7 @@
       "encoding": "bytes",
       "ttl_s": 300,
       "ttl": "renewed every minute a spotify key still shows it.",
+      "owner": "countdown-server",
       "written_by": "the broker's music provider",
       "read_by": "the Spotify area",
       "examples": ["music_art.json", "music_art.jpg"],
@@ -192,6 +204,7 @@
       "value": "StoredDeveloper",
       "encoding": "json",
       "ttl_s": 900,
+      "owner": "countdown-server",
       "written_by": "the broker's developer provider",
       "read_by": "the developer panel",
       "examples": ["developer.json"],
@@ -207,7 +220,8 @@
       "encoding": "json",
       "ttl_s": 43200,
       "ttl": "twelve hours, so the last answer outlasts the night, when the provider doesn't poll; a screen then shows a parcel's last known state rather than nothing, and `fetched_at` says how old it is. Rewritten (and so renewed) on every poll that gets an answer.",
-      "written_by": "the parcel provider",
+      "owner": "countdown-server",
+      "written_by": "the broker's parcel provider",
       "read_by": "the parcels panel and its parcel notices, the broker's `getNotices`",
       "examples": ["parcels.json"],
       "description": "A device's active deliveries from the Parcel app, in the owner's own Parcel account, normalised to ParcelList. Parcels the provider has seen delivered stay in it for a few hours (it drops them after that), so the screen can show that they arrived. A missing key means no answer yet, or the key lapsed: the panel shows its standard data-not-available state."
@@ -222,7 +236,8 @@
       "encoding": "text",
       "ttl_s": 86400,
       "ttl": "a day, renewed on every poll that reaches Parcel. `invalid_key` isn't renewed, as the provider stops polling the key until its config is saved again, so it lapses to a missing key a day later.",
-      "written_by": "the parcel provider",
+      "owner": "countdown-server",
+      "written_by": "the broker's parcel provider",
       "read_by": "the broker, for the link status on the config page",
       "examples": ["parcels.json"],
       "description": "Whether the device's Parcel API key works: `ok`, `invalid_key` (Parcel answered 401) or `rate_limited`. A missing key means the provider hasn't tried it yet."
@@ -237,6 +252,7 @@
       "encoding": "json",
       "ttl_s": 21600,
       "ttl": "six hours, renewed on every poll that gets an answer, so a short NRK outage still leaves the last list to show; `fetched_at` says how old it is.",
+      "owner": "countdown-server",
       "written_by": "the broker's NRK provider",
       "read_by": "the broker's `getPodcasts` and getFeed's `podcasts` event",
       "examples": ["podcasts.json"],
@@ -253,7 +269,8 @@
       "encoding": "text",
       "ttl_s": 60,
       "ttl": "renewed each cycle the provider still wants it; so it lapses by itself when the provider stops, or dies.",
-      "written_by": "any provider whose data is bursty (the provider runner, the broker's developer and music providers)",
+      "owner": ["countdown-server", "countdown"],
+      "written_by": "any provider whose data is bursty (countdown's provider runner, the broker's developer and music providers)",
       "read_by": "the broker, which paces the screen's polls",
       "description": "The seconds a provider wants the screen to poll at while what it fetched for `item_id` is bursty."
     },
@@ -266,6 +283,7 @@
       "value": "StopDepartures",
       "encoding": "json",
       "ttl_s": 120,
+      "owner": "countdown",
       "written_by": "countdown's TfL, Entur, MTA and LA Metro providers, for every stop in v1:sub:tfl, v1:sub:entur, v1:sub:mta and v1:sub:lametro",
       "read_by": "the arrivals panels, and the broker's getArrivals",
       "examples": [
@@ -285,7 +303,8 @@
       "value": "StoredBikes",
       "encoding": "json",
       "ttl_s": 180,
-      "written_by": "the bike-share provider, for every position in v1:sub:bikes, about once a minute (most GBFS feeds' own ttl is 60 seconds)",
+      "owner": "countdown",
+      "written_by": "countdown's bike-share provider, for every position in v1:sub:bikes, about once a minute (most GBFS feeds' own ttl is 60 seconds)",
       "read_by": "the bikes card and the Bikes tab, through the broker's getBikes",
       "examples": ["bikes.json"],
       "description": "The shared bikes and scooters within 1,000 metres of a position, from every GBFS (General Bikeshare Feed Specification) system that has any there, whatever its city, operator or GBFS version, mapped to one shape: the docking stations nearest first with what each has to rent and room to return, and the vehicles parked away from any station (a dockless scheme's) nearest first. Which systems serve a position is the provider's own business (MobilityData's systems.csv, Entur's mobility API for Norway, or its own list). A position with nothing near is written too, with no systems, stations or vehicles, so \"nothing near\" isn't taken for \"no data\"."
@@ -299,6 +318,7 @@
       "value": "StoredForecast",
       "encoding": "json",
       "ttl_s": 1800,
+      "owner": "countdown",
       "written_by": "countdown's weather provider, for every key in v1:sub:weather",
       "read_by": "the weather panel, and the broker's getWeather",
       "examples": ["weather.json"],
@@ -314,6 +334,7 @@
       "encoding": "json",
       "ttl_s": 172800,
       "ttl": "renewed with each image written to it.",
+      "owner": "countdown",
       "written_by": "countdown's background provider, for every key in v1:sub:background",
       "read_by": "the broker's getWeather",
       "examples": ["background.json"],
@@ -328,6 +349,7 @@
       "value": "BackgroundImage",
       "encoding": "bytes",
       "ttl_s": 172800,
+      "owner": "countdown",
       "written_by": "countdown's background provider, beside v1:background:<weather key>",
       "read_by": "the broker's getBackgroundImage",
       "examples": ["background.json", "background.webp"],
@@ -341,6 +363,7 @@
       "redis": "string",
       "value": "BackgroundPlace",
       "encoding": "json",
+      "owner": "countdown-server",
       "written_by": "the broker, with the subscriptions and in their transaction, for every member of v1:sub:background; it deletes those of the members that left",
       "read_by": "countdown's background provider",
       "examples": ["background_place.json"],
@@ -355,6 +378,7 @@
       "value": "StoredLineStatus",
       "encoding": "json",
       "ttl_s": 600,
+      "owner": "countdown",
       "written_by": "countdown's TfL notices provider",
       "read_by": "the notice board, and the broker's getNotices",
       "examples": ["tfl_notices.json"],
@@ -369,6 +393,7 @@
       "value": "StoredStationDisruptions",
       "encoding": "json",
       "ttl_s": 1800,
+      "owner": "countdown",
       "written_by": "countdown's TfL notices provider",
       "read_by": "the notice board, and the broker's getNotices",
       "examples": ["tfl_notices.json"],
@@ -386,6 +411,7 @@
       "value": "StoredRoadDisruptions",
       "encoding": "json",
       "ttl_s": 1800,
+      "owner": "countdown",
       "written_by": "countdown's TfL notices provider, for every UK postcode in v1:sub:postcode",
       "read_by": "the notice board, and the broker's getNotices",
       "examples": ["tfl_notices.json"],
@@ -397,6 +423,7 @@
       "value": "StoredNetworkStatus",
       "encoding": "json",
       "ttl_s": 600,
+      "owner": "countdown",
       "written_by": "countdown's TfL notices provider, with no subscription, as every London device reads it",
       "read_by": "the broker's getNotices",
       "examples": ["tfl_network.json"],
@@ -411,6 +438,7 @@
       "value": "StoredEnturSituations",
       "encoding": "json",
       "ttl_s": 900,
+      "owner": "countdown",
       "written_by": "countdown's Entur situations provider, for every stop in v1:sub:entur",
       "read_by": "the notice board, and the broker's getNotices",
       "examples": ["entur_situations.json"],
@@ -428,6 +456,7 @@
       "value": "StoredMetOfficeWarnings",
       "encoding": "json",
       "ttl_s": 1800,
+      "owner": "countdown",
       "written_by": "countdown's Met Office provider, for every UK postcode in v1:sub:postcode",
       "read_by": "the notice board, and the broker's getNotices",
       "examples": ["met_office.json"],
@@ -439,6 +468,7 @@
       "value": "StoredBankHolidays",
       "encoding": "json",
       "ttl_s": 604800,
+      "owner": "countdown",
       "written_by": "countdown's bank holidays provider, with no subscription, as every UK device reads it",
       "read_by": "the notice board, and the broker's getNotices",
       "examples": ["bank_holidays.json"],
@@ -456,6 +486,7 @@
       "value": "StoredLocation",
       "encoding": "json",
       "ttl_s": 604800,
+      "owner": "countdown",
       "written_by": "countdown's locations provider, for every postcode in v1:sub:postcode, asked about again once a day",
       "read_by": "the notice board and countdown's providers of notices about a place, and the broker's getNotices (for MetAlerts' place)",
       "examples": ["location.json", "location_us.json"],
@@ -473,6 +504,7 @@
       "value": "StoredFloods",
       "encoding": "json",
       "ttl_s": 1800,
+      "owner": "countdown",
       "written_by": "countdown's floods provider, for every UK postcode in v1:sub:postcode",
       "read_by": "the notice board, and the broker's getNotices",
       "examples": ["floods.json"],
@@ -484,6 +516,7 @@
       "value": "StoredMetAlerts",
       "encoding": "json",
       "ttl_s": 1800,
+      "owner": "countdown",
       "written_by": "countdown's MetAlerts provider, while any Norwegian postcode is in v1:sub:postcode",
       "read_by": "the notice board, and the broker's getNotices, each picking out the warnings whose area covers its own postcode's place (v1:location:<place>)",
       "examples": ["metalerts.json"],
@@ -501,6 +534,7 @@
       "value": "StoredNwsAlerts",
       "encoding": "json",
       "ttl_s": 1800,
+      "owner": "countdown",
       "written_by": "countdown's NWS provider, for every US ZIP code in v1:sub:postcode whose place (v1:location:<place>) is found",
       "read_by": "the notice board, and the broker's getNotices",
       "examples": ["nws.json"],
@@ -512,6 +546,7 @@
       "value": "StoredMtaAlerts",
       "encoding": "json",
       "ttl_s": 600,
+      "owner": "countdown",
       "written_by": "countdown's MTA alerts provider, while any stop is in v1:sub:mta",
       "read_by": "the notice board, and the broker's getNotices, each picking out the alerts in force about its own MTA stations: those naming one of them, or naming no stop and one of the lines that stop at them",
       "examples": ["mta_alerts.json"],
@@ -530,6 +565,7 @@
       "encoding": "json",
       "ttl_s": 129600,
       "ttl": "renewed every 12 hours, while the address is in v1:sub:address.",
+      "owner": "countdown",
       "written_by": "countdown's bins provider, for every address in v1:sub:address",
       "read_by": "the notice board, and the broker's getNotices",
       "examples": ["bins.json"],
@@ -3515,6 +3551,798 @@
       "type": "http",
       "scheme": "bearer",
       "description": "The secret the device registered with (DeviceRegistration), as Authorization: Bearer <secret>."
+    }
+  },
+  "internal": {
+    "description": "Only the providers call it, at BROKER_INTERNAL_URL: the broker's own on the compose network, by its container's name, and countdown's, which run on the host's network, on the broker's internal port (5001), published on the host's loopback only, which answers nothing but /internal. Every public name the broker is served on answers 404 for /internal, and it sends no CORS headers. Every route takes `Authorization: Bearer <INTERNAL_API_TOKEN>` (internalToken) and nothing else: 401 `unauthorized` without it or with another, and 503 for every request while the broker has no token set, so an empty one is never the key. Every answer, a refusal or a 404 included, is `Cache-Control: no-store`. A route that answers a device's data says by its 404 `not_linked` that the device's owner hasn't linked the service, which a provider tells apart from a route that isn't there (a broker older than it, a 404 with no such error).",
+    "securitySchemes": {
+      "internalToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "INTERNAL_API_TOKEN, a secret the broker and its providers share, as Authorization: Bearer <token>. The login's headers (Remote-*, X-Authentik-*) prove nothing here and are never read."
+      }
+    },
+    "paths": {
+      "/internal/providers/bikes-map/positions": {
+        "get": {
+          "operationId": "listBikesMapPositions",
+          "x-provider": "bikes-map",
+          "summary": "The positions to keep a bikes map for.",
+          "description": "Every member of v1:sub:bikes, as the broker's database has them rather than the store: Redis keeps nothing on disk, and an empty set after a restart would have the provider delete every map. In order. A provider that gets anything but a 200 keeps its maps as they are.",
+          "security": [
+            {
+              "internalToken": []
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "The positions.",
+              "headers": {
+                "Cache-Control": {
+                  "description": "Always `no-store`.",
+                  "schema": {
+                    "const": "no-store",
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalBikesMapPositions"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            }
+          },
+          "x-examples": ["internal_providers.json"]
+        }
+      },
+      "/internal/providers/developer/targets": {
+        "get": {
+          "operationId": "listDeveloperTargets",
+          "x-provider": "developer",
+          "summary": "The devices with the developer panel on, with their owners' GitHub tokens.",
+          "description": "Each device with the developer panel on, by device id, with its owner's GitHub token, decrypted, or null when they gave none (its AI plans need none). A device whose owner's token won't decrypt (CREDENTIAL_ENCRYPTION_KEY changed) is logged by its id and left out, so its panel isn't shown as if they had never given one.",
+          "security": [
+            {
+              "internalToken": []
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "The targets; none is an empty list.",
+              "headers": {
+                "Cache-Control": {
+                  "description": "Always `no-store`.",
+                  "schema": {
+                    "const": "no-store",
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalDeveloperTargets"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            }
+          },
+          "x-examples": ["internal_providers.json"]
+        }
+      },
+      "/internal/providers/parcel/targets": {
+        "get": {
+          "operationId": "listParcelTargets",
+          "x-provider": "parcel",
+          "summary": "The screens showing parcels, with their owners' Parcel API keys.",
+          "description": "Each screen with parcels on whose owner has a Parcel API key that decrypts, as v1:sub:parcel has them, by device id: the key, the IANA time zone the screen goes by, and which parcels it shows (its config's Parcels: `days_ahead` and `kept_hours`). A key that won't decrypt is logged by the device's id, never the key, and its screen left out.",
+          "security": [
+            {
+              "internalToken": []
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "The targets; none is an empty list.",
+              "headers": {
+                "Cache-Control": {
+                  "description": "Always `no-store`.",
+                  "schema": {
+                    "const": "no-store",
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalParcelTargets"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            }
+          },
+          "x-examples": ["internal_providers.json"]
+        }
+      },
+      "/internal/providers/glow/targets": {
+        "get": {
+          "operationId": "listGlowTargets",
+          "x-provider": "glow",
+          "summary": "The Glowmarkt accounts to fetch energy readings with, by device.",
+          "description": "Each device showing energy whose owner has a usable Glowmarkt account (a blank username or password isn't), by device id, with the username and the password, decrypted, and the IANA time zone the screen goes by. A password that won't decrypt is logged by the device's id and its device left out.",
+          "security": [
+            {
+              "internalToken": []
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "The targets; none is an empty list.",
+              "headers": {
+                "Cache-Control": {
+                  "description": "Always `no-store`.",
+                  "schema": {
+                    "const": "no-store",
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalGlowTargets"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            }
+          },
+          "x-examples": ["internal_providers.json"]
+        }
+      },
+      "/internal/providers/nrk/targets": {
+        "get": {
+          "operationId": "listNrkTargets",
+          "x-provider": "nrk",
+          "summary": "The touchscreens to read podcasts for, with their owners and pinned shows.",
+          "description": "Every touchscreen with podcasts on (TouchscreenPodcasts) whose owner has NRK linked, by device id, with its owner's id, which its NRK token is asked for by (getNrkToken), and the shows pinned to it. The provider reads only those in v1:sub:nrk too, which the settings site writes only for an owner who may use Podcasts.",
+          "security": [
+            {
+              "internalToken": []
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "The targets; none is an empty list.",
+              "headers": {
+                "Cache-Control": {
+                  "description": "Always `no-store`.",
+                  "schema": {
+                    "const": "no-store",
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalNrkTargets"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            }
+          },
+          "x-examples": ["internal_providers.json"]
+        }
+      },
+      "/internal/providers/nrk/owners/{owner_id}/token": {
+        "post": {
+          "operationId": "getNrkToken",
+          "x-provider": "nrk",
+          "summary": "An access token for an owner's NRK, and their NRK id.",
+          "description": "Renewed first, with the session's cookies, if it's about to expire or the body asks (`renew`, for when NRK refused the last one). The cookies never leave the broker. An owner without an NRK session is 404 `not_linked`, and so is one whose session NRK has just refused to renew: the broker unlinks it and deletes what the provider made from it (v1:podcasts:<device id>, and the devices from v1:sub:nrk).",
+          "security": [
+            {
+              "internalToken": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "owner_id",
+              "in": "path",
+              "required": true,
+              "description": "The owner's id, as listNrkTargets answers it.",
+              "schema": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ],
+          "requestBody": {
+            "required": false,
+            "description": "Optional: none, or one without `renew`, is `{\"renew\": false}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/$defs/InternalNrkTokenRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The token.",
+              "headers": {
+                "Cache-Control": {
+                  "description": "Always `no-store`.",
+                  "schema": {
+                    "const": "no-store",
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalNrkToken"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "A body that isn't JSON, or isn't an object with `renew` true or false (`bad_request`).",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "`not_linked`: the owner has no NRK session, or NRK refused to renew it and it's been unlinked.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "`nrk_unavailable`: NRK couldn't be asked. The session is kept; try again later.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            }
+          },
+          "x-examples": ["internal_providers.json"]
+        }
+      },
+      "/internal/providers/music/targets": {
+        "get": {
+          "operationId": "listMusicTargets",
+          "x-provider": "music",
+          "summary": "The screens to fetch music for, and which services for each.",
+          "description": "Each screen with Spotify or Apple Music switched on, by device id, with what to fetch: Spotify when it's switched on and linked to the screen's owner's account (unlinked, there's nothing to fetch), Apple Music whenever it's switched on, as one not connected is shown as nothing playing. A screen with neither to fetch is left out.",
+          "security": [
+            {
+              "internalToken": []
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "The targets; none is an empty list.",
+              "headers": {
+                "Cache-Control": {
+                  "description": "Always `no-store`.",
+                  "schema": {
+                    "const": "no-store",
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalMusicTargets"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            }
+          },
+          "x-examples": ["internal_providers.json"]
+        }
+      },
+      "/internal/providers/music/devices/{device_id}/spotify-token": {
+        "post": {
+          "operationId": "getSpotifyProviderToken",
+          "x-provider": "music",
+          "summary": "An access token for the screen's owner's Spotify.",
+          "description": "Refreshed first if it's about to expire, or if the body asks (`force_refresh`, for when Spotify refused the token it was given). One refresh at a time for each owner, shared with a touchscreen's getSpotifyToken, as Spotify may rotate the refresh token, which never leaves the broker.",
+          "security": [
+            {
+              "internalToken": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "device_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "$ref": "#/$defs/DeviceId"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": false,
+            "description": "Optional: none, or one without `force_refresh`, is `{\"force_refresh\": false}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/$defs/InternalSpotifyTokenRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The token.",
+              "headers": {
+                "Cache-Control": {
+                  "description": "Always `no-store`.",
+                  "schema": {
+                    "const": "no-store",
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalSpotifyToken"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "A body that isn't an object with `force_refresh` true or false.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "`not_linked`: the screen's owner hasn't linked Spotify, or there is no such screen.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "`spotify_unavailable`: Spotify wouldn't refresh the token (a revoked link, say). Skip Spotify on the screen this cycle.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            }
+          },
+          "x-examples": ["internal_providers.json"]
+        }
+      },
+      "/internal/providers/music/devices/{device_id}/apple-music-token": {
+        "post": {
+          "operationId": "getAppleMusicTokens",
+          "x-provider": "music",
+          "summary": "The tokens Apple Music's web API takes for the screen's owner.",
+          "description": "A developer token, signed here (the MusicKit key never leaves the broker), and the owner's user token. It takes no body.",
+          "security": [
+            {
+              "internalToken": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "device_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "$ref": "#/$defs/DeviceId"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "The tokens.",
+              "headers": {
+                "Cache-Control": {
+                  "description": "Always `no-store`.",
+                  "schema": {
+                    "const": "no-store",
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalAppleMusicTokens"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "`not_configured` when the broker has no MusicKit key to sign a developer token with (whoever the owner); otherwise `not_linked` when the owner hasn't connected Apple Music, or Apple refused their token.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            }
+          },
+          "x-examples": ["internal_providers.json"]
+        },
+        "delete": {
+          "operationId": "forgetAppleMusicToken",
+          "x-provider": "music",
+          "summary": "Forget the owner's Apple Music token, which Apple refused.",
+          "description": "For when Apple answers 401 or 403 to the user token: the owner's settings page then asks them to connect again. Their play log, and where it got to, stay.",
+          "security": [
+            {
+              "internalToken": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "device_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "$ref": "#/$defs/DeviceId"
+              }
+            }
+          ],
+          "responses": {
+            "204": {
+              "description": "Forgotten.",
+              "headers": {
+                "Cache-Control": {
+                  "description": "Always `no-store`.",
+                  "schema": {
+                    "const": "no-store",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "`not_linked`: there was no token to forget.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            }
+          },
+          "x-examples": ["internal_providers.json"]
+        }
+      },
+      "/internal/providers/music/devices/{device_id}/apple-music-plays": {
+        "post": {
+          "operationId": "logAppleMusicPlays",
+          "x-provider": "music",
+          "summary": "Log the new plays in Apple's recently played list, and answer the top lists counted from the log.",
+          "description": "The songs are Apple's recently played tracks as /me/recent/played/tracks answered them, newest first; the ones ahead of where the last read of the owner's log got to are logged as plays (the list has no times), so the same list sent again logs nothing, and an empty one is read as such. The owner's screens share the log. With `top` (the default), the answer has the top lists counted from the log, in the shape of Spotify's /me/top over each of its time ranges (\"long_term\", \"short_term\"), five of each: what v1:spotify-top's `apple_music` holds. A body that isn't this is a 400 before anything else is asked.",
+          "security": [
+            {
+              "internalToken": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "device_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "$ref": "#/$defs/DeviceId"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/$defs/InternalAppleMusicPlays"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Logged; the top lists, or null when not asked for.",
+              "headers": {
+                "Cache-Control": {
+                  "description": "Always `no-store`.",
+                  "schema": {
+                    "const": "no-store",
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalAppleMusicTop"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "A body whose `songs` aren't song resources, or whose `top` isn't true or false.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "`not_linked`: the owner hasn't connected Apple Music. Nothing is logged.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            }
+          },
+          "x-examples": ["internal_providers.json"]
+        }
+      }
     }
   },
   "$defs": {
@@ -7346,6 +8174,347 @@
       "type": "string",
       "format": "binary",
       "description": "A clip's WebM file, its own bytes as they were sent (getClipMedia)."
+    },
+    "InternalError": {
+      "description": "What the internal API answers with a refusal: what went wrong, as a code for the provider to act on (`unauthorized`, `not_linked`, `not_configured`, `bad_request`, `nrk_unavailable`, `spotify_unavailable`), or, for a music route's 400, a sentence saying which field is wrong. Each route's responses say which it answers. Never a token, a key or anything the request sent.",
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["error"]
+    },
+    "InternalBikesMapPositions": {
+      "description": "The positions to keep a bikes map for (listBikesMapPositions), each a member of v1:sub:bikes.",
+      "type": "object",
+      "properties": {
+        "positions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Each as v1:sub:bikes has it, latitude and longitude rounded to 4 decimal places and joined by a comma (\"40.7580,-73.9855\"), in order. Never logged."
+        }
+      },
+      "required": ["positions"]
+    },
+    "InternalDeveloperTargets": {
+      "description": "The devices the developer provider fetches for (listDeveloperTargets).",
+      "type": "object",
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InternalDeveloperTarget"
+          },
+          "description": "By device id."
+        }
+      },
+      "required": ["targets"]
+    },
+    "InternalDeveloperTarget": {
+      "description": "A device with the developer panel on, and its owner's GitHub token.",
+      "type": "object",
+      "properties": {
+        "device_id": {
+          "$ref": "#/$defs/DeviceId"
+        },
+        "github_token": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The owner's GitHub token, decrypted; null when they gave none. Never logged."
+        }
+      },
+      "required": ["device_id", "github_token"]
+    },
+    "InternalParcelTargets": {
+      "description": "The screens the parcel provider polls Parcel for (listParcelTargets).",
+      "type": "object",
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InternalParcelTarget"
+          },
+          "description": "By device id."
+        }
+      },
+      "required": ["targets"]
+    },
+    "InternalParcelTarget": {
+      "description": "A screen showing parcels, its owner's Parcel API key, and which parcels it shows.",
+      "type": "object",
+      "properties": {
+        "device_id": {
+          "$ref": "#/$defs/DeviceId"
+        },
+        "api_key": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The owner's Parcel API key, decrypted. Never logged."
+        },
+        "timezone": {
+          "type": "string",
+          "description": "The IANA time zone the screen goes by (Europe/London): its postcode's, else its first stop's, else London's; what \"today\" is for `days_ahead`."
+        },
+        "kept_hours": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many hours a parcel seen delivered stays (0, not kept), as the config's Parcels has it."
+        },
+        "days_ahead": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which dated parcels show, by the day they're due, as the config's Parcels has it: today (0), by tomorrow (1), by the day after (2), or any day (null)."
+        }
+      },
+      "required": ["device_id", "api_key", "timezone", "kept_hours", "days_ahead"]
+    },
+    "InternalGlowTargets": {
+      "description": "The Glowmarkt accounts the glow provider fetches energy readings with (listGlowTargets).",
+      "type": "object",
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InternalGlowTarget"
+          },
+          "description": "By device id."
+        }
+      },
+      "required": ["targets"]
+    },
+    "InternalGlowTarget": {
+      "description": "A device showing energy, and its owner's Glowmarkt account.",
+      "type": "object",
+      "properties": {
+        "device_id": {
+          "$ref": "#/$defs/DeviceId"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The account's username (an email address). Never logged."
+        },
+        "password": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The account's password, decrypted. Never logged."
+        },
+        "timezone": {
+          "type": "string",
+          "description": "The IANA time zone the screen goes by (Europe/London), which the readings are asked for in (StoredEnergy's zone)."
+        }
+      },
+      "required": ["device_id", "username", "password", "timezone"]
+    },
+    "InternalNrkTargets": {
+      "description": "The touchscreens the NRK provider reads podcasts for (listNrkTargets).",
+      "type": "object",
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InternalNrkTarget"
+          },
+          "description": "By device id."
+        }
+      },
+      "required": ["targets"]
+    },
+    "InternalNrkTarget": {
+      "description": "A touchscreen with podcasts on whose owner has NRK linked.",
+      "type": "object",
+      "properties": {
+        "device_id": {
+          "$ref": "#/$defs/DeviceId"
+        },
+        "owner_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its owner's id, which getNrkToken takes. An owner's touchscreens share it."
+        },
+        "pinned": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NrkPodcastId"
+          },
+          "description": "The shows pinned to it, in its owner's order (TouchscreenPodcasts' pinned); empty for none."
+        }
+      },
+      "required": ["device_id", "owner_id", "pinned"]
+    },
+    "InternalNrkTokenRequest": {
+      "description": "What getNrkToken may be asked; the whole body may be left out.",
+      "type": "object",
+      "properties": {
+        "renew": {
+          "type": "boolean",
+          "default": false,
+          "description": "Renew it even if it isn't about to expire, as NRK refused the last one."
+        }
+      }
+    },
+    "InternalNrkToken": {
+      "description": "An access token for an owner's NRK (getNrkToken). The session's cookies, which renew it, aren't here.",
+      "type": "object",
+      "properties": {
+        "access_token": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The token, sent to NRK as Authorization Bearer. Never logged."
+        },
+        "nrk_user_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The owner's id at NRK, which its personal routes (favourites, progress) take. Never logged."
+        }
+      },
+      "required": ["access_token", "nrk_user_id"]
+    },
+    "InternalMusicService": {
+      "description": "A music service a screen shows, as the music provider fetches it.",
+      "type": "string",
+      "enum": ["spotify", "apple_music"]
+    },
+    "InternalMusicTargets": {
+      "description": "The screens the music provider fetches for (listMusicTargets).",
+      "type": "object",
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InternalMusicTarget"
+          },
+          "description": "By device id."
+        }
+      },
+      "required": ["targets"]
+    },
+    "InternalMusicTarget": {
+      "description": "A screen with music on, and which services to fetch for it.",
+      "type": "object",
+      "properties": {
+        "device_id": {
+          "$ref": "#/$defs/DeviceId"
+        },
+        "services": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/InternalMusicService"
+          },
+          "description": "`spotify` when it's switched on and linked, `apple_music` when it's switched on (connected or not), in that order."
+        }
+      },
+      "required": ["device_id", "services"]
+    },
+    "InternalSpotifyTokenRequest": {
+      "description": "What getSpotifyProviderToken may be asked; the whole body may be left out.",
+      "type": "object",
+      "properties": {
+        "force_refresh": {
+          "type": "boolean",
+          "default": false,
+          "description": "Refresh it even if it isn't about to expire, as Spotify refused the one given."
+        }
+      }
+    },
+    "InternalSpotifyToken": {
+      "description": "An access token for the screen's owner's Spotify (getSpotifyProviderToken), without its refresh token, which never leaves the broker.",
+      "type": "object",
+      "properties": {
+        "access_token": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The token, sent to Spotify as Authorization Bearer. Never logged."
+        }
+      },
+      "required": ["access_token"]
+    },
+    "InternalAppleMusicTokens": {
+      "description": "The tokens Apple Music's web API takes for the screen's owner (getAppleMusicTokens).",
+      "type": "object",
+      "properties": {
+        "developer_token": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A MusicKit developer token (a JWT), signed by the broker, sent as Authorization Bearer."
+        },
+        "user_token": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The owner's Music User Token, sent as Music-User-Token. Never logged."
+        }
+      },
+      "required": ["developer_token", "user_token"]
+    },
+    "InternalAppleMusicSong": {
+      "description": "One of Apple's song resources, as /me/recent/played/tracks answers it: its `id`, and its `attributes` (what the top lists name it by and show it with), the rest as Apple has it (its `type`, `href`), which the broker ignores.",
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "attributes": {
+          "type": "object"
+        }
+      },
+      "required": ["id"]
+    },
+    "InternalAppleMusicPlays": {
+      "description": "What logAppleMusicPlays is sent.",
+      "type": "object",
+      "properties": {
+        "songs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InternalAppleMusicSong"
+          },
+          "description": "Apple's recently played tracks, newest first, as it answered them; empty when it answered none."
+        },
+        "top": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether to answer the top lists too; they're wanted every half hour, not every read."
+        }
+      },
+      "required": ["songs"]
+    },
+    "InternalAppleMusicTop": {
+      "description": "What logAppleMusicPlays answers.",
+      "type": "object",
+      "properties": {
+        "top": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MusicTopLists"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The owner's top tracks and artists counted from their play log, by Spotify's time range (\"long_term\", \"short_term\"), five of each, as v1:spotify-top's `apple_music` holds them; null when `top` was false."
+        }
+      },
+      "required": ["top"]
     }
   }
 }

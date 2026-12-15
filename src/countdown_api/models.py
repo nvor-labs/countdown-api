@@ -1799,6 +1799,257 @@ pairs. The renderer reads it with its own model of Glowmarkt's answer.
 """
 
 
+class InternalAppleMusicSong(BaseModel):
+    """The ``InternalAppleMusicSong`` object.
+
+    One of Apple's song resources, as /me/recent/played/tracks answers it: its `id`, and its
+    `attributes` (what the top lists name it by and show it with), the rest as Apple has it (its `type`,
+    `href`), which the broker ignores.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    id: str
+    attributes: dict[str, Any] | None = None
+
+
+class InternalAppleMusicPlays(BaseModel):
+    """What logAppleMusicPlays is sent."""
+
+    songs: list[InternalAppleMusicSong] = Field(
+        description="Apple's recently played tracks, newest first, as it answered them; empty when it answered none.",
+    )
+    top: bool = Field(
+        default=True,
+        description="Whether to answer the top lists too; they're wanted every half hour, not every read.",
+    )
+
+
+class InternalAppleMusicTokens(BaseModel):
+    """The tokens Apple Music's web API takes for the screen's owner (getAppleMusicTokens)."""
+
+    developer_token: Annotated[str, Field(min_length=1)] = Field(
+        description="A MusicKit developer token (a JWT), signed by the broker, sent as Authorization Bearer.",
+    )
+    user_token: Annotated[str, Field(min_length=1)] = Field(
+        description="The owner's Music User Token, sent as Music-User-Token. Never logged.",
+    )
+
+
+class MusicTopRange(BaseModel):
+    """The ``MusicTopRange`` object.
+
+    A service's top tracks and artists over one time range, as its /top/tracks and /top/artists answer.
+    """
+
+    tracks: dict[str, Any]
+    artists: dict[str, Any]
+
+
+MusicTopLists = dict[str, MusicTopRange]
+"""A service's top lists by Spotify's time range ("long_term", "short_term")."""
+
+
+class InternalAppleMusicTop(BaseModel):
+    """What logAppleMusicPlays answers."""
+
+    top: MusicTopLists | None = Field(
+        description=(
+            "The owner's top tracks and artists counted from their play log, by Spotify's time range (\"long_term\", "
+            '"short_term"), five of each, as v1:spotify-top\'s `apple_music` holds them; null when `top` was false.'
+        ),
+    )
+
+
+class InternalBikesMapPositions(BaseModel):
+    """The ``InternalBikesMapPositions`` object.
+
+    The positions to keep a bikes map for (listBikesMapPositions), each a member of v1:sub:bikes.
+    """
+
+    positions: list[str] = Field(
+        description=(
+            "Each as v1:sub:bikes has it, latitude and longitude rounded to 4 decimal places and joined by a comma "
+            '("40.7580,-73.9855"), in order. Never logged.'
+        ),
+    )
+
+
+class InternalDeveloperTarget(BaseModel):
+    """A device with the developer panel on, and its owner's GitHub token."""
+
+    device_id: DeviceId = Field(
+        description="A device's id, 12 hex digits (six random bytes), as the broker registered it.",
+    )
+    github_token: str | None = Field(
+        description="The owner's GitHub token, decrypted; null when they gave none. Never logged.",
+    )
+
+
+class InternalDeveloperTargets(BaseModel):
+    """The devices the developer provider fetches for (listDeveloperTargets)."""
+
+    targets: list[InternalDeveloperTarget] = Field(description="By device id.")
+
+
+class InternalError(BaseModel):
+    """The ``InternalError`` object.
+
+    What the internal API answers with a refusal: what went wrong, as a code for the provider to act on
+    (`unauthorized`, `not_linked`, `not_configured`, `bad_request`, `nrk_unavailable`,
+    `spotify_unavailable`), or, for a music route's 400, a sentence saying which field is wrong. Each
+    route's responses say which it answers. Never a token, a key or anything the request sent.
+    """
+
+    error: Annotated[str, Field(min_length=1)]
+
+
+class InternalGlowTarget(BaseModel):
+    """A device showing energy, and its owner's Glowmarkt account."""
+
+    device_id: DeviceId = Field(
+        description="A device's id, 12 hex digits (six random bytes), as the broker registered it.",
+    )
+    username: Annotated[str, Field(min_length=1)] = Field(
+        description="The account's username (an email address). Never logged.",
+    )
+    password: Annotated[str, Field(min_length=1)] = Field(
+        description="The account's password, decrypted. Never logged.",
+    )
+    timezone: str = Field(
+        description=(
+            "The IANA time zone the screen goes by (Europe/London), which the readings are asked for in "
+            "(StoredEnergy's zone)."
+        ),
+    )
+
+
+class InternalGlowTargets(BaseModel):
+    """The Glowmarkt accounts the glow provider fetches energy readings with (listGlowTargets)."""
+
+    targets: list[InternalGlowTarget] = Field(description="By device id.")
+
+
+InternalMusicService = Literal["spotify", "apple_music"]
+"""A music service a screen shows, as the music provider fetches it."""
+
+
+class InternalMusicTarget(BaseModel):
+    """A screen with music on, and which services to fetch for it."""
+
+    device_id: DeviceId = Field(
+        description="A device's id, 12 hex digits (six random bytes), as the broker registered it.",
+    )
+    services: Annotated[list[InternalMusicService], Field(min_length=1)] = Field(
+        description=(
+            "`spotify` when it's switched on and linked, `apple_music` when it's switched on (connected or not), in "
+            "that order."
+        ),
+    )
+
+
+class InternalMusicTargets(BaseModel):
+    """The screens the music provider fetches for (listMusicTargets)."""
+
+    targets: list[InternalMusicTarget] = Field(description="By device id.")
+
+
+class InternalNrkTarget(BaseModel):
+    """A touchscreen with podcasts on whose owner has NRK linked."""
+
+    device_id: DeviceId = Field(
+        description="A device's id, 12 hex digits (six random bytes), as the broker registered it.",
+    )
+    owner_id: Annotated[str, Field(min_length=1)] = Field(
+        description="Its owner's id, which getNrkToken takes. An owner's touchscreens share it.",
+    )
+    pinned: list[NrkPodcastId] = Field(
+        description="The shows pinned to it, in its owner's order (TouchscreenPodcasts' pinned); empty for none.",
+    )
+
+
+class InternalNrkTargets(BaseModel):
+    """The touchscreens the NRK provider reads podcasts for (listNrkTargets)."""
+
+    targets: list[InternalNrkTarget] = Field(description="By device id.")
+
+
+class InternalNrkToken(BaseModel):
+    """An access token for an owner's NRK (getNrkToken).
+
+    The session's cookies, which renew it, aren't here.
+    """
+
+    access_token: Annotated[str, Field(min_length=1)] = Field(
+        description="The token, sent to NRK as Authorization Bearer. Never logged.",
+    )
+    nrk_user_id: Annotated[str, Field(min_length=1)] = Field(
+        description="The owner's id at NRK, which its personal routes (favourites, progress) take. Never logged.",
+    )
+
+
+class InternalNrkTokenRequest(BaseModel):
+    """What getNrkToken may be asked; the whole body may be left out."""
+
+    renew: bool = Field(
+        default=False,
+        description="Renew it even if it isn't about to expire, as NRK refused the last one.",
+    )
+
+
+class InternalParcelTarget(BaseModel):
+    """A screen showing parcels, its owner's Parcel API key, and which parcels it shows."""
+
+    device_id: DeviceId = Field(
+        description="A device's id, 12 hex digits (six random bytes), as the broker registered it.",
+    )
+    api_key: Annotated[str, Field(min_length=1)] = Field(
+        description="The owner's Parcel API key, decrypted. Never logged.",
+    )
+    timezone: str = Field(
+        description=(
+            "The IANA time zone the screen goes by (Europe/London): its postcode's, else its first stop's, else "
+            'London\'s; what "today" is for `days_ahead`.'
+        ),
+    )
+    kept_hours: Annotated[int, Field(ge=0)] = Field(
+        description="How many hours a parcel seen delivered stays (0, not kept), as the config's Parcels has it.",
+    )
+    days_ahead: Annotated[int, Field(ge=0)] | None = Field(
+        description=(
+            "Which dated parcels show, by the day they're due, as the config's Parcels has it: today (0), by tomorrow "
+            "(1), by the day after (2), or any day (null)."
+        ),
+    )
+
+
+class InternalParcelTargets(BaseModel):
+    """The screens the parcel provider polls Parcel for (listParcelTargets)."""
+
+    targets: list[InternalParcelTarget] = Field(description="By device id.")
+
+
+class InternalSpotifyToken(BaseModel):
+    """The ``InternalSpotifyToken`` object.
+
+    An access token for the screen's owner's Spotify (getSpotifyProviderToken), without its refresh
+    token, which never leaves the broker.
+    """
+
+    access_token: Annotated[str, Field(min_length=1)] = Field(
+        description="The token, sent to Spotify as Authorization Bearer. Never logged.",
+    )
+
+
+class InternalSpotifyTokenRequest(BaseModel):
+    """What getSpotifyProviderToken may be asked; the whole body may be left out."""
+
+    force_refresh: bool = Field(
+        default=False,
+        description="Refresh it even if it isn't about to expire, as Spotify refused the one given.",
+    )
+
+
 class KioskLogLine(BaseModel):
     """A line of the kiosk's journal, in a KioskUpdateFailure.
 
@@ -1857,20 +2108,6 @@ MinuteOfDay = Annotated[int, Field(ge=0, le=1439)]
 
 MusicQueue = dict[str, Any]
 """Spotify's /me/player/queue answer (or Apple Music's, made to look like it), as the provider got it."""
-
-
-class MusicTopRange(BaseModel):
-    """The ``MusicTopRange`` object.
-
-    A service's top tracks and artists over one time range, as its /top/tracks and /top/artists answer.
-    """
-
-    tracks: dict[str, Any]
-    artists: dict[str, Any]
-
-
-MusicTopLists = dict[str, MusicTopRange]
-"""A service's top lists by Spotify's time range ("long_term", "short_term")."""
 
 
 class NearPostcodesRequest(BaseModel):

@@ -89,6 +89,12 @@ var Sources = []Source{
 	SourceBikes,
 }
 
+// The repositories that write the store, as Owners names them.
+const (
+	OwnerCountdownServer = "countdown-server"
+	OwnerCountdown       = "countdown"
+)
+
 // Subscription returns the key v1:sub:{source}.
 //
 // The ids some screen wants from `source`, replaced atomically (DEL then SADD in one transaction) whenever a config is
@@ -97,7 +103,7 @@ var Sources = []Source{
 // A Redis set of countdownapi.Subscription (text), with no TTL.
 //
 // Written by the broker, on every config save, rebuilt whole from its database in one transaction. Read by the
-// providers, each its own source's.
+// providers, each its own source's. Owned by countdown-server.
 //
 // Example: src/countdown_api/fixtures, subscriptions.json, weather_keys.json.
 func Subscription(source Source) string {
@@ -114,7 +120,7 @@ const SubscriptionPrefix = "v1:sub:"
 // A pub/sub channel of countdownapi.SubChanged (text).
 //
 // Written by the broker, after replacing the subscriptions. Read by every provider, so it needn't wait for its next
-// tick.
+// tick. Owned by countdown-server.
 //
 // Example: src/countdown_api/fixtures, subscriptions.json.
 const SubChanged = "v1:sub:changed"
@@ -127,7 +133,7 @@ const SubChanged = "v1:sub:changed"
 // A Redis string of countdownapi.ConfigResponse (json), with no TTL.
 //
 // Written by the broker, from its database on every config save, as it starts and every minute. Read by the render
-// pool.
+// pool. Owned by countdown-server.
 //
 // Example: src/countdown_api/fixtures, config_store.json.
 func Config(deviceID string) string {
@@ -146,7 +152,8 @@ const ConfigPrefix = "v1:config:"
 // when it was issued (set with PXAT to the millisecond). The broker deletes it sooner when the code is used, or the
 // device paired, unpaired or forgotten.
 //
-// Written by the broker, whenever it issues a pairing code. Read by the render pool, for the pairing screen.
+// Written by the broker, whenever it issues a pairing code. Read by the render pool, for the pairing screen. Owned by
+// countdown-server.
 //
 // Example: src/countdown_api/fixtures, pairing_key.json.
 func Pairing(deviceID string) string {
@@ -167,7 +174,7 @@ const PairingTTL = 600 * time.Second
 // A Redis hash of countdownapi.RenderScreens (text), with no TTL.
 //
 // Written by the broker, whole, wherever it differs, whenever it writes the configs. Read by the render pool (the
-// ticker, and the claim script's HGET, which drops a job for any other).
+// ticker, and the claim script's HGET, which drops a job for any other). Owned by countdown-server.
 //
 // Example: src/countdown_api/fixtures, render_screens.json.
 const RenderScreens = "v1:render:screens"
@@ -179,6 +186,7 @@ const RenderScreens = "v1:render:screens"
 // A Redis list of countdownapi.RenderJobs (text), with no TTL.
 //
 // Written by the enqueue script, run by the broker and the render pool alike. Read by the render workers, with BRPOP.
+// Owned by countdown-server and countdown.
 //
 // Example: src/countdown_api/fixtures, render_queue.json.
 const RenderJobs = "v1:render:jobs"
@@ -190,7 +198,8 @@ const RenderJobs = "v1:render:jobs"
 // A Redis string of countdownapi.RenderQueuedFlag (text), with a TTL of 60000 ms: the ticker's minute, so a worker that
 // dies between the pop and the claim keeps the screen out of the queue for no longer than that.
 //
-// Written by the enqueue script. Read by the claim script, which deletes it.
+// Written by the enqueue script, run by the broker and the render pool alike. Read by the claim script, which deletes
+// it. Owned by countdown-server and countdown.
 //
 // Example: src/countdown_api/fixtures, render_queue.json.
 func RenderQueued(deviceID string) string {
@@ -211,7 +220,7 @@ const RenderQueuedTTL = 60000 * time.Millisecond
 // frame is the record's (its etag) writes nothing and doesn't renew it.
 //
 // Written by the render pool, whole in one transaction, when the picture changes. Read by the broker, which serves it
-// to the screen.
+// to the screen. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, frame_record.json, frame_record.bin.
 func Frame(deviceID string) string {
@@ -230,7 +239,7 @@ const FrameTTL = 86400 * time.Second
 //
 // A Redis string of countdownapi.StoredEnergy (json), with a TTL of 86400 s.
 //
-// Written by the broker's glow provider. Read by the energy panel.
+// Written by the broker's glow provider. Read by the energy panel. Owned by countdown-server.
 //
 // Example: src/countdown_api/fixtures, glow_energy.json.
 func Energy(deviceID string) string {
@@ -251,7 +260,7 @@ const EnergyTTL = 86400 * time.Second
 //
 // A Redis string of countdownapi.StoredPlayer (json), with a TTL of 180 s.
 //
-// Written by the broker's music provider. Read by the Spotify area.
+// Written by the broker's music provider. Read by the Spotify area. Owned by countdown-server.
 //
 // Example: src/countdown_api/fixtures, music_player.json.
 func Spotify(deviceID string) string {
@@ -271,7 +280,7 @@ const SpotifyTTL = 180 * time.Second
 //
 // A Redis string of countdownapi.StoredTop (json), with a TTL of 7200 s.
 //
-// Written by the broker's music provider. Read by the Spotify area.
+// Written by the broker's music provider. Read by the Spotify area. Owned by countdown-server.
 //
 // Example: src/countdown_api/fixtures, music_top.json.
 func SpotifyTop(deviceID string) string {
@@ -292,7 +301,7 @@ const SpotifyTopTTL = 7200 * time.Second
 // A Redis string of countdownapi.AlbumArt (bytes), with a TTL of 300 s: renewed every minute a spotify key still shows
 // it.
 //
-// Written by the broker's music provider. Read by the Spotify area.
+// Written by the broker's music provider. Read by the Spotify area. Owned by countdown-server.
 //
 // Example: src/countdown_api/fixtures, music_art.json, music_art.jpg.
 func AlbumArt(url string) string {
@@ -308,7 +317,7 @@ const AlbumArtTTL = 300 * time.Second
 //
 // A Redis string of countdownapi.StoredDeveloper (json), with a TTL of 900 s.
 //
-// Written by the broker's developer provider. Read by the developer panel.
+// Written by the broker's developer provider. Read by the developer panel. Owned by countdown-server.
 //
 // Example: src/countdown_api/fixtures, developer.json.
 func Developer(deviceID string) string {
@@ -332,7 +341,8 @@ const DeveloperTTL = 900 * time.Second
 // the night, when the provider doesn't poll; a screen then shows a parcel's last known state rather than nothing, and
 // `fetched_at` says how old it is. Rewritten (and so renewed) on every poll that gets an answer.
 //
-// Written by the parcel provider. Read by the parcels panel and its parcel notices, the broker's `getNotices`.
+// Written by the broker's parcel provider. Read by the parcels panel and its parcel notices, the broker's `getNotices`.
+// Owned by countdown-server.
 //
 // Example: src/countdown_api/fixtures, parcels.json.
 func Parcels(deviceID string) string {
@@ -354,7 +364,8 @@ const ParcelsTTL = 43200 * time.Second
 // reaches Parcel. `invalid_key` isn't renewed, as the provider stops polling the key until its config is saved again,
 // so it lapses to a missing key a day later.
 //
-// Written by the parcel provider. Read by the broker, for the link status on the config page.
+// Written by the broker's parcel provider. Read by the broker, for the link status on the config page. Owned by
+// countdown-server.
 //
 // Example: src/countdown_api/fixtures, parcels.json.
 func ParcelsStatus(deviceID string) string {
@@ -376,7 +387,8 @@ const ParcelsStatusTTL = 86400 * time.Second
 // A Redis string of countdownapi.StoredPodcasts (json), with a TTL of 21600 s: six hours, renewed on every poll that
 // gets an answer, so a short NRK outage still leaves the last list to show; `fetched_at` says how old it is.
 //
-// Written by the broker's NRK provider. Read by the broker's `getPodcasts` and getFeed's `podcasts` event.
+// Written by the broker's NRK provider. Read by the broker's `getPodcasts` and getFeed's `podcasts` event. Owned by
+// countdown-server.
 //
 // Example: src/countdown_api/fixtures, podcasts.json.
 func Podcasts(deviceID string) string {
@@ -396,8 +408,8 @@ const PodcastsTTL = 21600 * time.Second
 // A Redis string of countdownapi.Pace (text), with a TTL of 60 s: renewed each cycle the provider still wants it; so it
 // lapses by itself when the provider stops, or dies.
 //
-// Written by any provider whose data is bursty (the provider runner, the broker's developer and music providers). Read
-// by the broker, which paces the screen's polls.
+// Written by any provider whose data is bursty (countdown's provider runner, the broker's developer and music
+// providers). Read by the broker, which paces the screen's polls. Owned by countdown-server and countdown.
 func Pace(source Source, itemID string) string {
 	return "v1:pace:" + string(source) + ":" + itemID
 }
@@ -413,7 +425,7 @@ const PaceTTL = 60 * time.Second
 // A Redis string of countdownapi.StopDepartures (json), with a TTL of 120 s.
 //
 // Written by countdown's TfL, Entur, MTA and LA Metro providers, for every stop in v1:sub:tfl, v1:sub:entur, v1:sub:mta
-// and v1:sub:lametro. Read by the arrivals panels, and the broker's getArrivals.
+// and v1:sub:lametro. Read by the arrivals panels, and the broker's getArrivals. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, departures.json, departures_mta.json, departures_lametro_rail.json,
 // departures_lametro_bus.json.
@@ -438,8 +450,8 @@ const DeparturesTTL = 120 * time.Second
 //
 // A Redis string of countdownapi.StoredBikes (json), with a TTL of 180 s.
 //
-// Written by the bike-share provider, for every position in v1:sub:bikes, about once a minute (most GBFS feeds' own ttl
-// is 60 seconds). Read by the bikes card and the Bikes tab, through the broker's getBikes.
+// Written by countdown's bike-share provider, for every position in v1:sub:bikes, about once a minute (most GBFS feeds'
+// own ttl is 60 seconds). Read by the bikes card and the Bikes tab, through the broker's getBikes. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, bikes.json.
 func Bikes(position string) string {
@@ -460,7 +472,7 @@ const BikesTTL = 180 * time.Second
 // A Redis string of countdownapi.StoredForecast (json), with a TTL of 1800 s.
 //
 // Written by countdown's weather provider, for every key in v1:sub:weather. Read by the weather panel, and the broker's
-// getWeather.
+// getWeather. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, weather.json.
 func Weather(weatherKey string) string {
@@ -483,6 +495,7 @@ const WeatherTTL = 1800 * time.Second
 // it.
 //
 // Written by countdown's background provider, for every key in v1:sub:background. Read by the broker's getWeather.
+// Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, background.json.
 func Background(weatherKey string) string {
@@ -503,7 +516,7 @@ const BackgroundTTL = 172800 * time.Second
 // A Redis string of countdownapi.BackgroundImage (bytes), with a TTL of 172800 s.
 //
 // Written by countdown's background provider, beside v1:background:<weather key>. Read by the broker's
-// getBackgroundImage.
+// getBackgroundImage. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, background.json, background.webp.
 func BackgroundImage(digest string) string {
@@ -525,7 +538,7 @@ const BackgroundImageTTL = 172800 * time.Second
 // A Redis string of countdownapi.BackgroundPlace (json), with no TTL.
 //
 // Written by the broker, with the subscriptions and in their transaction, for every member of v1:sub:background; it
-// deletes those of the members that left. Read by countdown's background provider.
+// deletes those of the members that left. Read by countdown's background provider. Owned by countdown-server.
 //
 // Example: src/countdown_api/fixtures, background_place.json.
 func BackgroundPlace(weatherKey string) string {
@@ -543,7 +556,8 @@ const BackgroundPlacePrefix = "v1:background-place:"
 //
 // A Redis string of countdownapi.StoredLineStatus (json), with a TTL of 600 s.
 //
-// Written by countdown's TfL notices provider. Read by the notice board, and the broker's getNotices.
+// Written by countdown's TfL notices provider. Read by the notice board, and the broker's getNotices. Owned by
+// countdown.
 //
 // Example: src/countdown_api/fixtures, tfl_notices.json.
 func TflLineStatus(stopID string) string {
@@ -563,7 +577,8 @@ const TflLineStatusTTL = 600 * time.Second
 //
 // A Redis string of countdownapi.StoredStationDisruptions (json), with a TTL of 1800 s.
 //
-// Written by countdown's TfL notices provider. Read by the notice board, and the broker's getNotices.
+// Written by countdown's TfL notices provider. Read by the notice board, and the broker's getNotices. Owned by
+// countdown.
 //
 // Example: src/countdown_api/fixtures, tfl_notices.json.
 func TflStations(stopID string) string {
@@ -584,7 +599,7 @@ const TflStationsTTL = 1800 * time.Second
 // A Redis string of countdownapi.StoredRoadDisruptions (json), with a TTL of 1800 s.
 //
 // Written by countdown's TfL notices provider, for every UK postcode in v1:sub:postcode. Read by the notice board, and
-// the broker's getNotices.
+// the broker's getNotices. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, tfl_notices.json.
 func TflRoads(postcode string) string {
@@ -606,7 +621,7 @@ const TflRoadsTTL = 1800 * time.Second
 // A Redis string of countdownapi.StoredNetworkStatus (json), with a TTL of 600 s.
 //
 // Written by countdown's TfL notices provider, with no subscription, as every London device reads it. Read by the
-// broker's getNotices.
+// broker's getNotices. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, tfl_network.json.
 const TflNetwork = "v1:notices:tfl-network"
@@ -623,7 +638,7 @@ const TflNetworkTTL = 600 * time.Second
 // A Redis string of countdownapi.StoredEnturSituations (json), with a TTL of 900 s.
 //
 // Written by countdown's Entur situations provider, for every stop in v1:sub:entur. Read by the notice board, and the
-// broker's getNotices.
+// broker's getNotices. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, entur_situations.json.
 func EnturSituations(stopID string) string {
@@ -644,7 +659,7 @@ const EnturSituationsTTL = 900 * time.Second
 // A Redis string of countdownapi.StoredMetOfficeWarnings (json), with a TTL of 1800 s.
 //
 // Written by countdown's Met Office provider, for every UK postcode in v1:sub:postcode. Read by the notice board, and
-// the broker's getNotices.
+// the broker's getNotices. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, met_office.json.
 func MetOffice(postcode string) string {
@@ -664,7 +679,7 @@ const MetOfficeTTL = 1800 * time.Second
 // A Redis string of countdownapi.StoredBankHolidays (json), with a TTL of 604800 s.
 //
 // Written by countdown's bank holidays provider, with no subscription, as every UK device reads it. Read by the notice
-// board, and the broker's getNotices.
+// board, and the broker's getNotices. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, bank_holidays.json.
 const BankHolidays = "v1:notices:bank-holidays"
@@ -684,7 +699,7 @@ const BankHolidaysTTL = 604800 * time.Second
 //
 // Written by countdown's locations provider, for every postcode in v1:sub:postcode, asked about again once a day. Read
 // by the notice board and countdown's providers of notices about a place, and the broker's getNotices (for MetAlerts'
-// place).
+// place). Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, location.json, location_us.json.
 func Location(postcode string) string {
@@ -707,7 +722,7 @@ const LocationTTL = 604800 * time.Second
 // A Redis string of countdownapi.StoredFloods (json), with a TTL of 1800 s.
 //
 // Written by countdown's floods provider, for every UK postcode in v1:sub:postcode. Read by the notice board, and the
-// broker's getNotices.
+// broker's getNotices. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, floods.json.
 func Floods(postcode string) string {
@@ -729,7 +744,7 @@ const FloodsTTL = 1800 * time.Second
 //
 // Written by countdown's MetAlerts provider, while any Norwegian postcode is in v1:sub:postcode. Read by the notice
 // board, and the broker's getNotices, each picking out the warnings whose area covers its own postcode's place
-// (v1:location:<place>).
+// (v1:location:<place>). Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, metalerts.json.
 const Metalerts = "v1:notices:metalerts"
@@ -747,7 +762,7 @@ const MetalertsTTL = 1800 * time.Second
 // A Redis string of countdownapi.StoredNwsAlerts (json), with a TTL of 1800 s.
 //
 // Written by countdown's NWS provider, for every US ZIP code in v1:sub:postcode whose place (v1:location:<place>) is
-// found. Read by the notice board, and the broker's getNotices.
+// found. Read by the notice board, and the broker's getNotices. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, nws.json.
 func Nws(postcode string) string {
@@ -771,7 +786,7 @@ const NwsTTL = 1800 * time.Second
 //
 // Written by countdown's MTA alerts provider, while any stop is in v1:sub:mta. Read by the notice board, and the
 // broker's getNotices, each picking out the alerts in force about its own MTA stations: those naming one of them, or
-// naming no stop and one of the lines that stop at them.
+// naming no stop and one of the lines that stop at them. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, mta_alerts.json.
 const MtaAlerts = "v1:notices:mta-alerts"
@@ -790,7 +805,7 @@ const MtaAlertsTTL = 600 * time.Second
 // address is in v1:sub:address.
 //
 // Written by countdown's bins provider, for every address in v1:sub:address. Read by the notice board, and the broker's
-// getNotices.
+// getNotices. Owned by countdown.
 //
 // Example: src/countdown_api/fixtures, bins.json.
 func Bins(address string) string {
@@ -799,6 +814,48 @@ func Bins(address string) string {
 
 // BinsTTL is the TTL of v1:bins:{address}.
 const BinsTTL = 129600 * time.Second
+
+// Owners is which repository writes each key and channel (its value, in the shape its type says), by its name in the
+// contract (`spotify_top`, not SpotifyTop): countdown-server, countdown, or both, where both write it. Deleting a key
+// isn't writing it: the broker deletes a device's keys whoever owns them.
+var Owners = map[string][]string{
+	"subscription":     {OwnerCountdownServer},
+	"sub_changed":      {OwnerCountdownServer},
+	"config":           {OwnerCountdownServer},
+	"pairing":          {OwnerCountdownServer},
+	"render_screens":   {OwnerCountdownServer},
+	"render_jobs":      {OwnerCountdownServer, OwnerCountdown},
+	"render_queued":    {OwnerCountdownServer, OwnerCountdown},
+	"frame":            {OwnerCountdown},
+	"energy":           {OwnerCountdownServer},
+	"spotify":          {OwnerCountdownServer},
+	"spotify_top":      {OwnerCountdownServer},
+	"album_art":        {OwnerCountdownServer},
+	"developer":        {OwnerCountdownServer},
+	"parcels":          {OwnerCountdownServer},
+	"parcels_status":   {OwnerCountdownServer},
+	"podcasts":         {OwnerCountdownServer},
+	"pace":             {OwnerCountdownServer, OwnerCountdown},
+	"departures":       {OwnerCountdown},
+	"bikes":            {OwnerCountdown},
+	"weather":          {OwnerCountdown},
+	"background":       {OwnerCountdown},
+	"background_image": {OwnerCountdown},
+	"background_place": {OwnerCountdownServer},
+	"tfl_line_status":  {OwnerCountdown},
+	"tfl_stations":     {OwnerCountdown},
+	"tfl_roads":        {OwnerCountdown},
+	"tfl_network":      {OwnerCountdown},
+	"entur_situations": {OwnerCountdown},
+	"met_office":       {OwnerCountdown},
+	"bank_holidays":    {OwnerCountdown},
+	"location":         {OwnerCountdown},
+	"floods":           {OwnerCountdown},
+	"metalerts":        {OwnerCountdown},
+	"nws":              {OwnerCountdown},
+	"mta_alerts":       {OwnerCountdown},
+	"bins":             {OwnerCountdown},
+}
 
 // sha1Hex returns the hex SHA1 of text's UTF-8 bytes: a hashed parameter, as its key has it.
 func sha1Hex(text string) string {

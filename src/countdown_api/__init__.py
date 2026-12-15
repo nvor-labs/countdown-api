@@ -6,6 +6,7 @@ It also has the broker's HTTP routes for its devices' config, whose models are i
 - countdown_api.keys: every key and channel, its TTL, and the subscription sources;
 - countdown_api.models: a Pydantic model of every value;
 - countdown_api.scripts: the Lua scripts both sides run, with their SHA1s;
+- countdown_api.internal: the broker's internal API, which only its providers call;
 - countdown_api.fixtures: the canonical examples, which both sides' tests check against.
 
 store.json, beside this, is the contract itself (store.yaml, as JSON).
