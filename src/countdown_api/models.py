@@ -72,19 +72,6 @@ AlbumArt = bytes
 """An image file's own bytes (a JPEG, as the music service serves it)."""
 
 
-class AppleMusic(BaseModel):
-    """The ``AppleMusic`` object."""
-
-    enabled: bool = Field(
-        description=(
-            "Whether the Spotify area shows Apple Music too. Its data comes from the store, in Spotify's shapes, "
-            "written by the broker's music provider, which holds the Apple token, so no token is sent here. Apple "
-            "Music has no now playing or queue, so that is what was played last and before it, and top tracks and "
-            "artists the broker counts from the plays it has seen."
-        ),
-    )
-
-
 class DepartureStop(BaseModel):
     """The ``DepartureStop`` object."""
 
@@ -584,7 +571,6 @@ ConfigSection = Literal[
     "weather",
     "notice_board",
     "spotify",
-    "apple_music",
     "glowmarkt",
     "developer",
     "parcels",
@@ -1722,7 +1708,6 @@ class EpaperConfig(ConfigBase):
     )
     style: EpaperStyle = Field(description="How an e-paper screen is drawn.")
     spotify: Spotify = Field(description="The Spotify area.")
-    apple_music: AppleMusic
     glowmarkt: Glowmarkt
     developer: Developer
     parcels: Parcels
@@ -1816,68 +1801,6 @@ pairs. The renderer reads it with its own model of Glowmarkt's answer.
 """
 
 
-class InternalAppleMusicSong(BaseModel):
-    """The ``InternalAppleMusicSong`` object.
-
-    One of Apple's song resources, as /me/recent/played/tracks answers it: its `id`, and its
-    `attributes` (what the top lists name it by and show it with), the rest as Apple has it (its `type`,
-    `href`), which the broker ignores.
-    """
-
-    model_config = ConfigDict(extra="allow")
-
-    id: str
-    attributes: dict[str, Any] | None = None
-
-
-class InternalAppleMusicPlays(BaseModel):
-    """What logAppleMusicPlays is sent."""
-
-    songs: list[InternalAppleMusicSong] = Field(
-        description="Apple's recently played tracks, newest first, as it answered them; empty when it answered none.",
-    )
-    top: bool = Field(
-        default=True,
-        description="Whether to answer the top lists too; they're wanted every half hour, not every read.",
-    )
-
-
-class InternalAppleMusicTokens(BaseModel):
-    """The tokens Apple Music's web API takes for the screen's owner (getAppleMusicTokens)."""
-
-    developer_token: Annotated[str, Field(min_length=1)] = Field(
-        description="A MusicKit developer token (a JWT), signed by the broker, sent as Authorization Bearer.",
-    )
-    user_token: Annotated[str, Field(min_length=1)] = Field(
-        description="The owner's Music User Token, sent as Music-User-Token. Never logged.",
-    )
-
-
-class MusicTopRange(BaseModel):
-    """The ``MusicTopRange`` object.
-
-    A service's top tracks and artists over one time range, as its /top/tracks and /top/artists answer.
-    """
-
-    tracks: dict[str, Any]
-    artists: dict[str, Any]
-
-
-MusicTopLists = dict[str, MusicTopRange]
-"""A service's top lists by Spotify's time range ("long_term", "short_term")."""
-
-
-class InternalAppleMusicTop(BaseModel):
-    """What logAppleMusicPlays answers."""
-
-    top: MusicTopLists | None = Field(
-        description=(
-            "The owner's top tracks and artists counted from their play log, by Spotify's time range (\"long_term\", "
-            '"short_term"), five of each, as v1:spotify-top\'s `apple_music` holds them; null when `top` was false.'
-        ),
-    )
-
-
 class InternalBikesMapPositions(BaseModel):
     """The ``InternalBikesMapPositions`` object.
 
@@ -1947,8 +1870,8 @@ class InternalGlowTargets(BaseModel):
     targets: list[InternalGlowTarget] = Field(description="By device id.")
 
 
-InternalMusicService = Literal["spotify", "apple_music"]
-"""A music service a screen shows, as the music provider fetches it."""
+InternalMusicService = Literal["spotify"]
+"""A music service a screen shows, as the music provider fetches it. Spotify is the only one."""
 
 
 class InternalMusicTarget(BaseModel):
@@ -1959,8 +1882,9 @@ class InternalMusicTarget(BaseModel):
     )
     services: Annotated[list[InternalMusicService], Field(min_length=1)] = Field(
         description=(
-            "`spotify` when it's switched on and linked, `apple_music` when it's switched on (connected or not), in "
-            "that order."
+            "`spotify`, as a screen is a target only when Spotify is switched on and linked. Spotify is the only "
+            "service now; the list stays so the providers that read it and the broker that answers it can be deployed "
+            "apart."
         ),
     )
 
@@ -2124,7 +2048,21 @@ MinuteOfDay = Annotated[int, Field(ge=0, le=1439)]
 
 
 MusicQueue = dict[str, Any]
-"""Spotify's /me/player/queue answer (or Apple Music's, made to look like it), as the provider got it."""
+"""Spotify's /me/player/queue answer, as the provider got it."""
+
+
+class MusicTopRange(BaseModel):
+    """The ``MusicTopRange`` object.
+
+    Spotify's top tracks and artists over one time range, as its /top/tracks and /top/artists answer.
+    """
+
+    tracks: dict[str, Any]
+    artists: dict[str, Any]
+
+
+MusicTopLists = dict[str, MusicTopRange]
+"""Spotify's top lists by its time range ("long_term", "short_term")."""
 
 
 class NearPostcodesRequest(BaseModel):
@@ -2813,30 +2751,27 @@ class StoredLocation(BaseModel):
 class StoredPlayer(BaseModel):
     """The value of v1:spotify:<device id>.
 
-    Each service's part is in Spotify's own shape (/me/player/queue: its currently_playing, null when
-    nothing plays, and its queue; Apple Music's made to look like it, from the last played track and the
-    ones before it), null when the service is off for the device or couldn't be fetched.
+    `spotify` is in Spotify's own shape (/me/player/queue: its currently_playing, null when nothing
+    plays, and its queue), null when Spotify is off for the device or couldn't be fetched.
     `spotify_playback` is how far into the track Spotify was, which is fetched far more often than the
     queue while something plays (see the `pace` key), so it has a time of its own.
     """
 
     fetched_at: datetime
     spotify: MusicQueue | None = None
-    apple_music: MusicQueue | None = None
     spotify_playback: SpotifyPlayback | None = None
 
 
 class StoredTop(BaseModel):
     """The ``StoredTop`` object.
 
-    The value of v1:spotify-top:<device id>: each service's top lists by Spotify's time range
-    ("long_term", "short_term"), each its /me/top/tracks and /me/top/artists answers, null when the
-    service is off for the device or couldn't be fetched.
+    The value of v1:spotify-top:<device id>: Spotify's top lists by its time range ("long_term",
+    "short_term"), each its /me/top/tracks and /me/top/artists answers, null when Spotify is off for the
+    device or couldn't be fetched.
     """
 
     fetched_at: datetime
     spotify: MusicTopLists | None = None
-    apple_music: MusicTopLists | None = None
 
 
 SubChanged = Literal[""]

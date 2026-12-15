@@ -104,7 +104,6 @@ def test_energy_is_glowmarkts_readings_in_a_wrapper() -> None:
 def test_music_player_and_top_are_the_services_answers_in_a_wrapper() -> None:
     player = check("StoredPlayer", fixtures.load("music_player.json"))
     assert player.spotify is not None
-    assert player.apple_music is not None
     # The progress is of the track the queue says is playing, and was fetched after the queue.
     assert player.spotify_playback is not None
     assert player.spotify_playback.track_id == player.spotify.get("currently_playing", {}).get("id")
@@ -779,7 +778,6 @@ def test_a_touchscreens_config_has_only_what_it_shows_itself() -> None:
         "interval",
         "format",
         "spotify",
-        "apple_music",
         "glowmarkt",
         "developer",
     }
@@ -1552,23 +1550,14 @@ def test_the_internal_targets_are_by_device_id() -> None:
         assert [target["device_id"] for target in targets] == sorted(target["device_id"] for target in targets)
     targets = INTERNAL["operations"]["listMusicTargets"]["answer"]["targets"]
     assert [target["device_id"] for target in targets] == sorted(target["device_id"] for target in targets)
-    # Spotify first, then Apple Music, as the broker lists them.
-    assert all(target["services"] in (["spotify"], ["apple_music"], ["spotify", "apple_music"]) for target in targets)
+    # Spotify is the only service.
+    assert all(target["services"] == ["spotify"] for target in targets)
 
 
 def test_the_nrk_targets_pinned_shows_are_the_touchscreens() -> None:
     target = INTERNAL["operations"]["listNrkTargets"]["answer"]["targets"][0]
     assert target["device_id"] == TOUCHSCREEN["device_id"]
     assert target["pinned"] == TOUCHSCREEN["config"]["podcasts"]["pinned"]
-
-
-def test_the_apple_music_plays_answer_the_top_lists_the_store_holds() -> None:
-    answer = INTERNAL["operations"]["logAppleMusicPlays"]["answer"]
-    assert answer["top"] == fixtures.load("music_top.json")["apple_music"]
-    top = check("InternalAppleMusicTop", {"top": None})
-    assert top.top is None
-    # Left out, the top lists are asked for.
-    assert check("InternalAppleMusicPlays", {"songs": []}).top is True
 
 
 def test_the_internal_requests_may_say_nothing() -> None:
@@ -1578,10 +1567,8 @@ def test_the_internal_requests_may_say_nothing() -> None:
     for name, body in (
         ("InternalNrkTokenRequest", {"renew": "yes"}),
         ("InternalSpotifyTokenRequest", {"force_refresh": 1}),
-        ("InternalAppleMusicPlays", {"songs": [{"name": "no id"}]}),
-        ("InternalAppleMusicPlays", {"songs": [{"id": "1", "attributes": "x"}]}),
-        ("InternalAppleMusicPlays", {"songs": [], "top": "yes"}),
         ("InternalMusicTarget", {"device_id": CONFIG["device_id"], "services": []}),
+        ("InternalMusicTarget", {"device_id": CONFIG["device_id"], "services": ["apple_music"]}),
     ):
         with pytest.raises(jsonschema.ValidationError):
             check_schema(name, body)

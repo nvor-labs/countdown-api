@@ -174,59 +174,6 @@ GET_SPOTIFY_PROVIDER_TOKEN = Operation(
 )
 
 
-# POST /internal/providers/music/devices/{device_id}/apple-music-token: The tokens Apple Music's web API takes for the
-# screen's owner.
-GET_APPLE_MUSIC_TOKENS = Operation(
-    operation_id="getAppleMusicTokens",
-    method="POST",
-    path_template="/internal/providers/music/devices/{device_id}/apple-music-token",
-    params=("device_id",),
-    provider="music",
-    request=None,
-    request_required=False,
-    responses={
-        200: models.InternalAppleMusicTokens,
-        401: models.InternalError,
-        404: models.InternalError,
-        503: models.InternalError,
-    },
-)
-
-
-# DELETE /internal/providers/music/devices/{device_id}/apple-music-token: Forget the owner's Apple Music token, which
-# Apple refused.
-FORGET_APPLE_MUSIC_TOKEN = Operation(
-    operation_id="forgetAppleMusicToken",
-    method="DELETE",
-    path_template="/internal/providers/music/devices/{device_id}/apple-music-token",
-    params=("device_id",),
-    provider="music",
-    request=None,
-    request_required=False,
-    responses={204: None, 401: models.InternalError, 404: models.InternalError, 503: models.InternalError},
-)
-
-
-# POST /internal/providers/music/devices/{device_id}/apple-music-plays: Log the new plays in Apple's recently played
-# list, and answer the top lists counted from the log.
-LOG_APPLE_MUSIC_PLAYS = Operation(
-    operation_id="logAppleMusicPlays",
-    method="POST",
-    path_template="/internal/providers/music/devices/{device_id}/apple-music-plays",
-    params=("device_id",),
-    provider="music",
-    request=models.InternalAppleMusicPlays,
-    request_required=True,
-    responses={
-        200: models.InternalAppleMusicTop,
-        400: models.InternalError,
-        401: models.InternalError,
-        404: models.InternalError,
-        503: models.InternalError,
-    },
-)
-
-
 # Every route of the internal API, in store.yaml's order.
 OPERATIONS = (
     LIST_BIKES_MAP_POSITIONS,
@@ -237,7 +184,4 @@ OPERATIONS = (
     GET_NRK_TOKEN,
     LIST_MUSIC_TARGETS,
     GET_SPOTIFY_PROVIDER_TOKEN,
-    GET_APPLE_MUSIC_TOKENS,
-    FORGET_APPLE_MUSIC_TOKEN,
-    LOG_APPLE_MUSIC_PLAYS,
 )

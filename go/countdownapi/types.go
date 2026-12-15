@@ -8,7 +8,6 @@ package countdownapi
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/oapi-codegen/runtime"
@@ -77,7 +76,6 @@ func (e ConfigBaseClockFormat) Valid() bool {
 
 // Defines values for ConfigSection.
 const (
-	ConfigSectionAppleMusic  ConfigSection = "apple_music"
 	ConfigSectionArrivals    ConfigSection = "arrivals"
 	ConfigSectionBikes       ConfigSection = "bikes"
 	ConfigSectionClockFormat ConfigSection = "clock_format"
@@ -99,8 +97,6 @@ const (
 // Valid indicates whether the value is a known member of the ConfigSection enum.
 func (e ConfigSection) Valid() bool {
 	switch e {
-	case ConfigSectionAppleMusic:
-		return true
 	case ConfigSectionArrivals:
 		return true
 	case ConfigSectionBikes:
@@ -365,15 +361,12 @@ func (e FrameLogEntryLevel) Valid() bool {
 
 // Defines values for InternalMusicService.
 const (
-	InternalMusicServiceAppleMusic InternalMusicService = "apple_music"
-	InternalMusicServiceSpotify    InternalMusicService = "spotify"
+	InternalMusicServiceSpotify InternalMusicService = "spotify"
 )
 
 // Valid indicates whether the value is a known member of the InternalMusicService enum.
 func (e InternalMusicService) Valid() bool {
 	switch e {
-	case InternalMusicServiceAppleMusic:
-		return true
 	case InternalMusicServiceSpotify:
 		return true
 	default:
@@ -1122,36 +1115,36 @@ func (e VehicleKind) Valid() bool {
 	}
 }
 
-// Defines values for PutConfigSectionJSONBody15.
+// Defines values for PutConfigSectionJSONBody14.
 const (
-	PutConfigSectionJSONBody15N12H PutConfigSectionJSONBody15 = "12h"
-	PutConfigSectionJSONBody15N24H PutConfigSectionJSONBody15 = "24h"
+	PutConfigSectionJSONBody14N12H PutConfigSectionJSONBody14 = "12h"
+	PutConfigSectionJSONBody14N24H PutConfigSectionJSONBody14 = "24h"
 )
 
-// Valid indicates whether the value is a known member of the PutConfigSectionJSONBody15 enum.
-func (e PutConfigSectionJSONBody15) Valid() bool {
+// Valid indicates whether the value is a known member of the PutConfigSectionJSONBody14 enum.
+func (e PutConfigSectionJSONBody14) Valid() bool {
 	switch e {
-	case PutConfigSectionJSONBody15N12H:
+	case PutConfigSectionJSONBody14N12H:
 		return true
-	case PutConfigSectionJSONBody15N24H:
+	case PutConfigSectionJSONBody14N24H:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for PutConfigSectionJSONBody16.
+// Defines values for PutConfigSectionJSONBody15.
 const (
-	PutConfigSectionJSONBody16En PutConfigSectionJSONBody16 = "en"
-	PutConfigSectionJSONBody16Nb PutConfigSectionJSONBody16 = "nb"
+	PutConfigSectionJSONBody15En PutConfigSectionJSONBody15 = "en"
+	PutConfigSectionJSONBody15Nb PutConfigSectionJSONBody15 = "nb"
 )
 
-// Valid indicates whether the value is a known member of the PutConfigSectionJSONBody16 enum.
-func (e PutConfigSectionJSONBody16) Valid() bool {
+// Valid indicates whether the value is a known member of the PutConfigSectionJSONBody15 enum.
+func (e PutConfigSectionJSONBody15) Valid() bool {
 	switch e {
-	case PutConfigSectionJSONBody16En:
+	case PutConfigSectionJSONBody15En:
 		return true
-	case PutConfigSectionJSONBody16Nb:
+	case PutConfigSectionJSONBody15Nb:
 		return true
 	default:
 		return false
@@ -1190,12 +1183,6 @@ type AdminTouchscreen struct {
 
 // AlbumArt An image file's own bytes (a JPEG, as the music service serves it).
 type AlbumArt = openapi_types.File
-
-// AppleMusic defines model for AppleMusic.
-type AppleMusic struct {
-	// Enabled Whether the Spotify area shows Apple Music too. Its data comes from the store, in Spotify's shapes, written by the broker's music provider, which holds the Apple token, so no token is sent here. Apple Music has no now playing or queue, so that is what was played last and before it, and top tracks and artists the broker counts from the plays it has seen.
-	Enabled bool `json:"enabled"`
-}
 
 // Arrivals The arrivals panel (bus, train and tram stops).
 type Arrivals struct {
@@ -1671,8 +1658,6 @@ type EnturStopNotices struct {
 
 // EpaperConfig An e-paper screen's config (ConfigResponse with type epaper), which the render pool draws its frames from.
 type EpaperConfig struct {
-	AppleMusic AppleMusic `json:"apple_music"`
-
 	// Arrivals The arrivals panel (bus, train and tram stops).
 	Arrivals Arrivals `json:"arrivals"`
 
@@ -1828,37 +1813,6 @@ type Glowmarkt struct {
 // GlowmarktReadings Glowmarkt's answer to GET /resource/<id>/readings, as it gave it: its `data` is [Unix seconds, kWh] pairs. The renderer reads it with its own model of Glowmarkt's answer.
 type GlowmarktReadings = map[string]any
 
-// InternalAppleMusicPlays What logAppleMusicPlays is sent.
-type InternalAppleMusicPlays struct {
-	// Songs Apple's recently played tracks, newest first, as it answered them; empty when it answered none.
-	Songs []InternalAppleMusicSong `json:"songs"`
-
-	// Top Whether to answer the top lists too; they're wanted every half hour, not every read.
-	Top *bool `json:"top,omitempty"`
-}
-
-// InternalAppleMusicSong One of Apple's song resources, as /me/recent/played/tracks answers it: its `id`, and its `attributes` (what the top lists name it by and show it with), the rest as Apple has it (its `type`, `href`), which the broker ignores.
-type InternalAppleMusicSong struct {
-	Attributes           *map[string]any `json:"attributes,omitempty"`
-	ID                   string          `json:"id"`
-	AdditionalProperties map[string]any  `json:"-"`
-}
-
-// InternalAppleMusicTokens The tokens Apple Music's web API takes for the screen's owner (getAppleMusicTokens).
-type InternalAppleMusicTokens struct {
-	// DeveloperToken A MusicKit developer token (a JWT), signed by the broker, sent as Authorization Bearer.
-	DeveloperToken string `json:"developer_token"`
-
-	// UserToken The owner's Music User Token, sent as Music-User-Token. Never logged.
-	UserToken string `json:"user_token"`
-}
-
-// InternalAppleMusicTop What logAppleMusicPlays answers.
-type InternalAppleMusicTop struct {
-	// Top The owner's top tracks and artists counted from their play log, by Spotify's time range ("long_term", "short_term"), five of each, as v1:spotify-top's `apple_music` holds them; null when `top` was false.
-	Top *MusicTopLists `json:"top"`
-}
-
 // InternalBikesMapPositions The positions to keep a bikes map for (listBikesMapPositions), each a member of v1:sub:bikes.
 type InternalBikesMapPositions struct {
 	// Positions Each as v1:sub:bikes has it, latitude and longitude rounded to 4 decimal places and joined by a comma ("40.7580,-73.9855"), in order. Never logged.
@@ -1906,7 +1860,7 @@ type InternalGlowTargets struct {
 	Targets []InternalGlowTarget `json:"targets"`
 }
 
-// InternalMusicService A music service a screen shows, as the music provider fetches it.
+// InternalMusicService A music service a screen shows, as the music provider fetches it. Spotify is the only one.
 type InternalMusicService string
 
 // InternalMusicTarget A screen with music on, and which services to fetch for it.
@@ -1914,7 +1868,7 @@ type InternalMusicTarget struct {
 	// DeviceID A device's id, 12 hex digits (six random bytes), as the broker registered it.
 	DeviceID DeviceID `json:"device_id"`
 
-	// Services `spotify` when it's switched on and linked, `apple_music` when it's switched on (connected or not), in that order.
+	// Services `spotify`, as a screen is a target only when Spotify is switched on and linked. Spotify is the only service now; the list stays so the providers that read it and the broker that answers it can be deployed apart.
 	Services []InternalMusicService `json:"services"`
 }
 
@@ -2092,13 +2046,13 @@ type MtaAlert struct {
 	StopIds []string `json:"stop_ids"`
 }
 
-// MusicQueue Spotify's /me/player/queue answer (or Apple Music's, made to look like it), as the provider got it.
+// MusicQueue Spotify's /me/player/queue answer, as the provider got it.
 type MusicQueue = map[string]any
 
-// MusicTopLists A service's top lists by Spotify's time range ("long_term", "short_term").
+// MusicTopLists Spotify's top lists by its time range ("long_term", "short_term").
 type MusicTopLists map[string]MusicTopRange
 
-// MusicTopRange A service's top tracks and artists over one time range, as its /top/tracks and /top/artists answer.
+// MusicTopRange Spotify's top tracks and artists over one time range, as its /top/tracks and /top/artists answer.
 type MusicTopRange struct {
 	Artists map[string]any `json:"artists"`
 	Tracks  map[string]any `json:"tracks"`
@@ -2913,9 +2867,8 @@ type StoredNwsAlerts struct {
 	Postcode string `json:"postcode"`
 }
 
-// StoredPlayer The value of v1:spotify:<device id>. Each service's part is in Spotify's own shape (/me/player/queue: its currently_playing, null when nothing plays, and its queue; Apple Music's made to look like it, from the last played track and the ones before it), null when the service is off for the device or couldn't be fetched. `spotify_playback` is how far into the track Spotify was, which is fetched far more often than the queue while something plays (see the `pace` key), so it has a time of its own.
+// StoredPlayer The value of v1:spotify:<device id>. `spotify` is in Spotify's own shape (/me/player/queue: its currently_playing, null when nothing plays, and its queue), null when Spotify is off for the device or couldn't be fetched. `spotify_playback` is how far into the track Spotify was, which is fetched far more often than the queue while something plays (see the `pace` key), so it has a time of its own.
 type StoredPlayer struct {
-	AppleMusic      *MusicQueue      `json:"apple_music"`
 	FetchedAt       time.Time        `json:"fetched_at"`
 	Spotify         *MusicQueue      `json:"spotify"`
 	SpotifyPlayback *SpotifyPlayback `json:"spotify_playback"`
@@ -2952,11 +2905,10 @@ type StoredStationDisruptions struct {
 	StopID string         `json:"stop_id"`
 }
 
-// StoredTop The value of v1:spotify-top:<device id>: each service's top lists by Spotify's time range ("long_term", "short_term"), each its /me/top/tracks and /me/top/artists answers, null when the service is off for the device or couldn't be fetched.
+// StoredTop The value of v1:spotify-top:<device id>: Spotify's top lists by its time range ("long_term", "short_term"), each its /me/top/tracks and /me/top/artists answers, null when Spotify is off for the device or couldn't be fetched.
 type StoredTop struct {
-	AppleMusic *MusicTopLists `json:"apple_music"`
-	FetchedAt  time.Time      `json:"fetched_at"`
-	Spotify    *MusicTopLists `json:"spotify"`
+	FetchedAt time.Time      `json:"fetched_at"`
+	Spotify   *MusicTopLists `json:"spotify"`
 }
 
 // SubChanged The nudge on v1:sub:changed carries nothing.
@@ -3240,11 +3192,11 @@ type PutConfigSectionParams struct {
 	IfMatch string `json:"If-Match"`
 }
 
+// PutConfigSectionJSONBody14 defines model for PutConfigSectionJSONBody.14.
+type PutConfigSectionJSONBody14 string
+
 // PutConfigSectionJSONBody15 defines model for PutConfigSectionJSONBody.15.
 type PutConfigSectionJSONBody15 string
-
-// PutConfigSectionJSONBody16 defines model for PutConfigSectionJSONBody.16.
-type PutConfigSectionJSONBody16 string
 
 // GetSetupParams defines parameters for GetSetup.
 type GetSetupParams struct {
@@ -3393,87 +3345,6 @@ type RetrySetupWizardJSONRequestBody = EmptyRequest
 
 // ConfirmTouchscreenRegistrationFormdataRequestBody defines body for ConfirmTouchscreenRegistration for application/x-www-form-urlencoded ContentType.
 type ConfirmTouchscreenRegistrationFormdataRequestBody = TouchscreenRegistration
-
-// Getter for additional properties for InternalAppleMusicSong. Returns the specified
-// element and whether it was found
-func (a InternalAppleMusicSong) Get(fieldName string) (value any, found bool) {
-	if a.AdditionalProperties != nil {
-		value, found = a.AdditionalProperties[fieldName]
-	}
-	return
-}
-
-// Setter for additional properties for InternalAppleMusicSong
-func (a *InternalAppleMusicSong) Set(fieldName string, value any) {
-	if a.AdditionalProperties == nil {
-		a.AdditionalProperties = make(map[string]any)
-	}
-	a.AdditionalProperties[fieldName] = value
-}
-
-// Override default JSON handling for InternalAppleMusicSong to handle AdditionalProperties
-func (a *InternalAppleMusicSong) UnmarshalJSON(b []byte) error {
-	object := make(map[string]json.RawMessage)
-	err := runtime.JSONUnmarshal(b, &object)
-	if err != nil {
-		return err
-	}
-
-	if raw, found := object["attributes"]; found {
-		err = runtime.JSONUnmarshal(raw, &a.Attributes)
-		if err != nil {
-			return fmt.Errorf("error reading 'attributes': %w", err)
-		}
-		delete(object, "attributes")
-	}
-
-	if raw, found := object["id"]; found {
-		err = runtime.JSONUnmarshal(raw, &a.ID)
-		if err != nil {
-			return fmt.Errorf("error reading 'id': %w", err)
-		}
-		delete(object, "id")
-	}
-
-	if len(object) != 0 {
-		a.AdditionalProperties = make(map[string]any)
-		for fieldName, fieldBuf := range object {
-			var fieldVal any
-			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
-			if err != nil {
-				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
-			}
-			a.AdditionalProperties[fieldName] = fieldVal
-		}
-	}
-	return nil
-}
-
-// Override default JSON handling for InternalAppleMusicSong to handle AdditionalProperties
-func (a InternalAppleMusicSong) MarshalJSON() ([]byte, error) {
-	var err error
-	object := make(map[string]json.RawMessage)
-
-	if a.Attributes != nil {
-		object["attributes"], err = runtime.JSONMarshal(a.Attributes)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'attributes': %w", err)
-		}
-	}
-
-	object["id"], err = runtime.JSONMarshal(a.ID)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'id': %w", err)
-	}
-
-	for fieldName, field := range a.AdditionalProperties {
-		object[fieldName], err = runtime.JSONMarshal(field)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
-		}
-	}
-	return runtime.JSONMarshal(object)
-}
 
 // AsEpaperConfig returns the union data inside the ConfigResponse as a EpaperConfig
 func (t ConfigResponse) AsEpaperConfig() (EpaperConfig, error) {
@@ -3794,32 +3665,6 @@ func (t *PutConfigSectionJSONBody) MergeSpotify(v Spotify) error {
 	return err
 }
 
-// AsAppleMusic returns the union data inside the PutConfigSectionJSONBody as a AppleMusic
-func (t PutConfigSectionJSONBody) AsAppleMusic() (AppleMusic, error) {
-	var body AppleMusic
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromAppleMusic overwrites any union data inside the PutConfigSectionJSONBody as the provided AppleMusic
-func (t *PutConfigSectionJSONBody) FromAppleMusic(v AppleMusic) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeAppleMusic performs a merge with any union data inside the PutConfigSectionJSONBody, using the provided AppleMusic
-func (t *PutConfigSectionJSONBody) MergeAppleMusic(v AppleMusic) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
 // AsGlowmarkt returns the union data inside the PutConfigSectionJSONBody as a Glowmarkt
 func (t PutConfigSectionJSONBody) AsGlowmarkt() (Glowmarkt, error) {
 	var body Glowmarkt
@@ -4080,6 +3925,32 @@ func (t *PutConfigSectionJSONBody) MergeTouchscreenPodcasts(v TouchscreenPodcast
 	return err
 }
 
+// AsPutConfigSectionJSONBody14 returns the union data inside the PutConfigSectionJSONBody as a PutConfigSectionJSONBody14
+func (t PutConfigSectionJSONBody) AsPutConfigSectionJSONBody14() (PutConfigSectionJSONBody14, error) {
+	var body PutConfigSectionJSONBody14
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPutConfigSectionJSONBody14 overwrites any union data inside the PutConfigSectionJSONBody as the provided PutConfigSectionJSONBody14
+func (t *PutConfigSectionJSONBody) FromPutConfigSectionJSONBody14(v PutConfigSectionJSONBody14) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergePutConfigSectionJSONBody14 performs a merge with any union data inside the PutConfigSectionJSONBody, using the provided PutConfigSectionJSONBody14
+func (t *PutConfigSectionJSONBody) MergePutConfigSectionJSONBody14(v PutConfigSectionJSONBody14) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 // AsPutConfigSectionJSONBody15 returns the union data inside the PutConfigSectionJSONBody as a PutConfigSectionJSONBody15
 func (t PutConfigSectionJSONBody) AsPutConfigSectionJSONBody15() (PutConfigSectionJSONBody15, error) {
 	var body PutConfigSectionJSONBody15
@@ -4096,32 +3967,6 @@ func (t *PutConfigSectionJSONBody) FromPutConfigSectionJSONBody15(v PutConfigSec
 
 // MergePutConfigSectionJSONBody15 performs a merge with any union data inside the PutConfigSectionJSONBody, using the provided PutConfigSectionJSONBody15
 func (t *PutConfigSectionJSONBody) MergePutConfigSectionJSONBody15(v PutConfigSectionJSONBody15) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsPutConfigSectionJSONBody16 returns the union data inside the PutConfigSectionJSONBody as a PutConfigSectionJSONBody16
-func (t PutConfigSectionJSONBody) AsPutConfigSectionJSONBody16() (PutConfigSectionJSONBody16, error) {
-	var body PutConfigSectionJSONBody16
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromPutConfigSectionJSONBody16 overwrites any union data inside the PutConfigSectionJSONBody as the provided PutConfigSectionJSONBody16
-func (t *PutConfigSectionJSONBody) FromPutConfigSectionJSONBody16(v PutConfigSectionJSONBody16) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergePutConfigSectionJSONBody16 performs a merge with any union data inside the PutConfigSectionJSONBody, using the provided PutConfigSectionJSONBody16
-func (t *PutConfigSectionJSONBody) MergePutConfigSectionJSONBody16(v PutConfigSectionJSONBody16) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err

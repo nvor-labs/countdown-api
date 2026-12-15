@@ -19,7 +19,6 @@
     "address_house_number": "1",
     "address_city": "Oslo",
     "spotify_enabled": false,
-    "apple_music_enabled": false,
     "developer_enabled": false,
     "parcels_enabled": false,
     "tfl_stop_ids": ["NSR:StopPlace:58381"],
@@ -62,9 +61,6 @@
       }
     },
     "spotify": {
-      "enabled": false
-    },
-    "apple_music": {
       "enabled": false
     },
     "glowmarkt": {

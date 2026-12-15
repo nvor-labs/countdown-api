@@ -10,7 +10,7 @@
     "entur": "Entur NSR stop ids (NSR:StopPlace:58381, NSR:Quay:7333).",
     "weather": "Weather keys (WeatherKey): the place picked on the settings page by name, country and Open-Meteo id (london-gb-2643743). The members are the <key> of v1:weather:<key>, and a screen's config carries its own as weather.key.",
     "glow": "Device ids with a Glowmarkt account the broker's glow provider signs in with.",
-    "spotify": "Device ids with Spotify (or Apple Music) switched on.",
+    "spotify": "Device ids with Spotify switched on.",
     "developer": "Device ids with the developer panel switched on.",
     "parcel": "Device ids with parcels switched on (an e-paper screen's or a touchscreen's), so a Parcel API key saved.",
     "postcode": "The notice board's place: every screen's postcode in the broker's canonical form (\"SW1A 1AA\", or \"0150\" for a Norwegian one, which is four digits, or \"10036\" for a US ZIP code, five digits, a ZIP+4 cut to its first five), for the providers of notices about a place (floods, weather warnings, roads). Never logged.",
@@ -159,7 +159,7 @@
       "written_by": "countdown's music provider, for every device in v1:sub:spotify",
       "read_by": "the Spotify area",
       "examples": ["music_player.json"],
-      "description": "What a device's Spotify and Apple Music are playing, and what's up next. While Spotify plays, the music provider rewrites it every few seconds (with `spotify_playback` fresh, and the queue only when it is due or the track changed), asks for a faster refresh with `v1:pace:spotify:<device id>` and queues a render of the screen."
+      "description": "What a device's Spotify is playing, and what's up next. While Spotify plays, the music provider rewrites it every few seconds (with `spotify_playback` fresh, and the queue only when it is due or the track changed), asks for a faster refresh with `v1:pace:spotify:<device id>` and queues a render of the screen."
     },
     "spotify_top": {
       "pattern": "v1:spotify-top:{device_id}",
@@ -174,7 +174,7 @@
       "written_by": "countdown's music provider, for every device in v1:sub:spotify",
       "read_by": "the Spotify area",
       "examples": ["music_top.json"],
-      "description": "A device's Spotify and Apple Music top tracks and artists. Apart from the player's key because it's fetched far less often (every half hour) and kept far longer."
+      "description": "A device's Spotify top tracks and artists. Apart from the player's key because it's fetched far less often (every half hour) and kept far longer."
     },
     "album_art": {
       "pattern": "v1:art:{url}",
@@ -932,9 +932,6 @@
                   },
                   {
                     "$ref": "#/$defs/Spotify"
-                  },
-                  {
-                    "$ref": "#/$defs/AppleMusic"
                   },
                   {
                     "$ref": "#/$defs/Glowmarkt"
@@ -3966,7 +3963,7 @@
           "operationId": "listMusicTargets",
           "x-provider": "music",
           "summary": "The screens to fetch music for, and which services for each.",
-          "description": "Each screen with Spotify or Apple Music switched on, by device id, with what to fetch: Spotify when it's switched on and linked to the screen's owner's account (unlinked, there's nothing to fetch), Apple Music whenever it's switched on, as one not connected is shown as nothing playing. A screen with neither to fetch is left out.",
+          "description": "Each screen with Spotify switched on and linked to the screen's owner's account, by device id, with what to fetch (Spotify). A screen with Spotify unlinked has nothing to fetch, so it is left out.",
           "security": [
             {
               "internalToken": []
@@ -4121,242 +4118,6 @@
           },
           "x-examples": ["internal_providers.json"]
         }
-      },
-      "/internal/providers/music/devices/{device_id}/apple-music-token": {
-        "post": {
-          "operationId": "getAppleMusicTokens",
-          "x-provider": "music",
-          "summary": "The tokens Apple Music's web API takes for the screen's owner.",
-          "description": "A developer token, signed here (the MusicKit key never leaves the broker), and the owner's user token. It takes no body.",
-          "security": [
-            {
-              "internalToken": []
-            }
-          ],
-          "parameters": [
-            {
-              "name": "device_id",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "$ref": "#/$defs/DeviceId"
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "The tokens.",
-              "headers": {
-                "Cache-Control": {
-                  "description": "Always `no-store`.",
-                  "schema": {
-                    "const": "no-store",
-                    "type": "string"
-                  }
-                }
-              },
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/$defs/InternalAppleMusicTokens"
-                  }
-                }
-              }
-            },
-            "401": {
-              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/$defs/InternalError"
-                  }
-                }
-              }
-            },
-            "404": {
-              "description": "`not_configured` when the broker has no MusicKit key to sign a developer token with (whoever the owner); otherwise `not_linked` when the owner hasn't connected Apple Music, or Apple refused their token.",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/$defs/InternalError"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/$defs/InternalError"
-                  }
-                }
-              }
-            }
-          },
-          "x-examples": ["internal_providers.json"]
-        },
-        "delete": {
-          "operationId": "forgetAppleMusicToken",
-          "x-provider": "music",
-          "summary": "Forget the owner's Apple Music token, which Apple refused.",
-          "description": "For when Apple answers 401 or 403 to the user token: the owner's settings page then asks them to connect again. Their play log, and where it got to, stay.",
-          "security": [
-            {
-              "internalToken": []
-            }
-          ],
-          "parameters": [
-            {
-              "name": "device_id",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "$ref": "#/$defs/DeviceId"
-              }
-            }
-          ],
-          "responses": {
-            "204": {
-              "description": "Forgotten.",
-              "headers": {
-                "Cache-Control": {
-                  "description": "Always `no-store`.",
-                  "schema": {
-                    "const": "no-store",
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "401": {
-              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/$defs/InternalError"
-                  }
-                }
-              }
-            },
-            "404": {
-              "description": "`not_linked`: there was no token to forget.",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/$defs/InternalError"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/$defs/InternalError"
-                  }
-                }
-              }
-            }
-          },
-          "x-examples": ["internal_providers.json"]
-        }
-      },
-      "/internal/providers/music/devices/{device_id}/apple-music-plays": {
-        "post": {
-          "operationId": "logAppleMusicPlays",
-          "x-provider": "music",
-          "summary": "Log the new plays in Apple's recently played list, and answer the top lists counted from the log.",
-          "description": "The songs are Apple's recently played tracks as /me/recent/played/tracks answered them, newest first; the ones ahead of where the last read of the owner's log got to are logged as plays (the list has no times), so the same list sent again logs nothing, and an empty one is read as such. The owner's screens share the log. With `top` (the default), the answer has the top lists counted from the log, in the shape of Spotify's /me/top over each of its time ranges (\"long_term\", \"short_term\"), five of each: what v1:spotify-top's `apple_music` holds. A body that isn't this is a 400 before anything else is asked.",
-          "security": [
-            {
-              "internalToken": []
-            }
-          ],
-          "parameters": [
-            {
-              "name": "device_id",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "$ref": "#/$defs/DeviceId"
-              }
-            }
-          ],
-          "requestBody": {
-            "required": true,
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/$defs/InternalAppleMusicPlays"
-                }
-              }
-            }
-          },
-          "responses": {
-            "200": {
-              "description": "Logged; the top lists, or null when not asked for.",
-              "headers": {
-                "Cache-Control": {
-                  "description": "Always `no-store`.",
-                  "schema": {
-                    "const": "no-store",
-                    "type": "string"
-                  }
-                }
-              },
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/$defs/InternalAppleMusicTop"
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "A body whose `songs` aren't song resources, or whose `top` isn't true or false.",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/$defs/InternalError"
-                  }
-                }
-              }
-            },
-            "401": {
-              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/$defs/InternalError"
-                  }
-                }
-              }
-            },
-            "404": {
-              "description": "`not_linked`: the owner hasn't connected Apple Music. Nothing is logged.",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/$defs/InternalError"
-                  }
-                }
-              }
-            },
-            "503": {
-              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/$defs/InternalError"
-                  }
-                }
-              }
-            }
-          },
-          "x-examples": ["internal_providers.json"]
-        }
       }
     }
   },
@@ -4462,23 +4223,13 @@
       "description": "Glowmarkt's answer to GET /resource/<id>/readings, as it gave it: its `data` is [Unix seconds, kWh] pairs. The renderer reads it with its own model of Glowmarkt's answer."
     },
     "StoredPlayer": {
-      "description": "The value of v1:spotify:<device id>. Each service's part is in Spotify's own shape (/me/player/queue: its currently_playing, null when nothing plays, and its queue; Apple Music's made to look like it, from the last played track and the ones before it), null when the service is off for the device or couldn't be fetched. `spotify_playback` is how far into the track Spotify was, which is fetched far more often than the queue while something plays (see the `pace` key), so it has a time of its own.",
+      "description": "The value of v1:spotify:<device id>. `spotify` is in Spotify's own shape (/me/player/queue: its currently_playing, null when nothing plays, and its queue), null when Spotify is off for the device or couldn't be fetched. `spotify_playback` is how far into the track Spotify was, which is fetched far more often than the queue while something plays (see the `pace` key), so it has a time of its own.",
       "properties": {
         "fetched_at": {
           "type": "string",
           "format": "date-time"
         },
         "spotify": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/MusicQueue"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "apple_music": {
           "anyOf": [
             {
               "$ref": "#/$defs/MusicQueue"
@@ -4532,26 +4283,16 @@
     },
     "MusicQueue": {
       "type": "object",
-      "description": "Spotify's /me/player/queue answer (or Apple Music's, made to look like it), as the provider got it."
+      "description": "Spotify's /me/player/queue answer, as the provider got it."
     },
     "StoredTop": {
-      "description": "The value of v1:spotify-top:<device id>: each service's top lists by Spotify's time range (\"long_term\", \"short_term\"), each its /me/top/tracks and /me/top/artists answers, null when the service is off for the device or couldn't be fetched.",
+      "description": "The value of v1:spotify-top:<device id>: Spotify's top lists by its time range (\"long_term\", \"short_term\"), each its /me/top/tracks and /me/top/artists answers, null when Spotify is off for the device or couldn't be fetched.",
       "properties": {
         "fetched_at": {
           "type": "string",
           "format": "date-time"
         },
         "spotify": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/MusicTopLists"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "apple_music": {
           "anyOf": [
             {
               "$ref": "#/$defs/MusicTopLists"
@@ -4570,10 +4311,10 @@
       "additionalProperties": {
         "$ref": "#/$defs/MusicTopRange"
       },
-      "description": "A service's top lists by Spotify's time range (\"long_term\", \"short_term\")."
+      "description": "Spotify's top lists by its time range (\"long_term\", \"short_term\")."
     },
     "MusicTopRange": {
-      "description": "A service's top tracks and artists over one time range, as its /top/tracks and /top/artists answer.",
+      "description": "Spotify's top tracks and artists over one time range, as its /top/tracks and /top/artists answer.",
       "properties": {
         "tracks": {
           "type": "object"
@@ -4721,7 +4462,6 @@
         "weather",
         "notice_board",
         "spotify",
-        "apple_music",
         "glowmarkt",
         "developer",
         "parcels",
@@ -4910,17 +4650,6 @@
       },
       "required": ["source", "id"],
       "title": "DepartureStop",
-      "type": "object"
-    },
-    "AppleMusic": {
-      "properties": {
-        "enabled": {
-          "type": "boolean",
-          "description": "Whether the Spotify area shows Apple Music too. Its data comes from the store, in Spotify's shapes, written by the broker's music provider, which holds the Apple token, so no token is sent here. Apple Music has no now playing or queue, so that is what was played last and before it, and top tracks and artists the broker counts from the plays it has seen."
-        }
-      },
-      "required": ["enabled"],
-      "title": "AppleMusic",
       "type": "object"
     },
     "Developer": {
@@ -5344,9 +5073,6 @@
         "spotify": {
           "$ref": "#/$defs/Spotify"
         },
-        "apple_music": {
-          "$ref": "#/$defs/AppleMusic"
-        },
         "glowmarkt": {
           "$ref": "#/$defs/Glowmarkt"
         },
@@ -5366,7 +5092,6 @@
         "format",
         "style",
         "spotify",
-        "apple_music",
         "glowmarkt",
         "developer",
         "parcels"
@@ -8418,9 +8143,9 @@
       "required": ["access_token", "nrk_user_id"]
     },
     "InternalMusicService": {
-      "description": "A music service a screen shows, as the music provider fetches it.",
+      "description": "A music service a screen shows, as the music provider fetches it. Spotify is the only one.",
       "type": "string",
-      "enum": ["spotify", "apple_music"]
+      "enum": ["spotify"]
     },
     "InternalMusicTargets": {
       "description": "The screens the music provider fetches for (listMusicTargets).",
@@ -8450,7 +8175,7 @@
           "items": {
             "$ref": "#/$defs/InternalMusicService"
           },
-          "description": "`spotify` when it's switched on and linked, `apple_music` when it's switched on (connected or not), in that order."
+          "description": "`spotify`, as a screen is a target only when Spotify is switched on and linked. Spotify is the only service now; the list stays so the providers that read it and the broker that answers it can be deployed apart."
         }
       },
       "required": ["device_id", "services"]
@@ -8477,74 +8202,6 @@
         }
       },
       "required": ["access_token"]
-    },
-    "InternalAppleMusicTokens": {
-      "description": "The tokens Apple Music's web API takes for the screen's owner (getAppleMusicTokens).",
-      "type": "object",
-      "properties": {
-        "developer_token": {
-          "type": "string",
-          "minLength": 1,
-          "description": "A MusicKit developer token (a JWT), signed by the broker, sent as Authorization Bearer."
-        },
-        "user_token": {
-          "type": "string",
-          "minLength": 1,
-          "description": "The owner's Music User Token, sent as Music-User-Token. Never logged."
-        }
-      },
-      "required": ["developer_token", "user_token"]
-    },
-    "InternalAppleMusicSong": {
-      "description": "One of Apple's song resources, as /me/recent/played/tracks answers it: its `id`, and its `attributes` (what the top lists name it by and show it with), the rest as Apple has it (its `type`, `href`), which the broker ignores.",
-      "type": "object",
-      "additionalProperties": true,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "attributes": {
-          "type": "object"
-        }
-      },
-      "required": ["id"]
-    },
-    "InternalAppleMusicPlays": {
-      "description": "What logAppleMusicPlays is sent.",
-      "type": "object",
-      "properties": {
-        "songs": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/InternalAppleMusicSong"
-          },
-          "description": "Apple's recently played tracks, newest first, as it answered them; empty when it answered none."
-        },
-        "top": {
-          "type": "boolean",
-          "default": true,
-          "description": "Whether to answer the top lists too; they're wanted every half hour, not every read."
-        }
-      },
-      "required": ["songs"]
-    },
-    "InternalAppleMusicTop": {
-      "description": "What logAppleMusicPlays answers.",
-      "type": "object",
-      "properties": {
-        "top": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/MusicTopLists"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The owner's top tracks and artists counted from their play log, by Spotify's time range (\"long_term\", \"short_term\"), five of each, as v1:spotify-top's `apple_music` holds them; null when `top` was false."
-        }
-      },
-      "required": ["top"]
     }
   }
 }

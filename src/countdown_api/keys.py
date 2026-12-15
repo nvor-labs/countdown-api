@@ -21,7 +21,7 @@ ENTUR = "entur"
 WEATHER = "weather"
 # glow: Device ids with a Glowmarkt account the broker's glow provider signs in with.
 GLOW = "glow"
-# spotify: Device ids with Spotify (or Apple Music) switched on.
+# spotify: Device ids with Spotify switched on.
 SPOTIFY = "spotify"
 # developer: Device ids with the developer panel switched on.
 DEVELOPER = "developer"
@@ -240,9 +240,9 @@ ENERGY_TTL_S = 86400
 def spotify(device_id: str) -> str:
     """Return the key `v1:spotify:{device_id}`.
 
-    What a device's Spotify and Apple Music are playing, and what's up next. While Spotify plays, the music provider
-    rewrites it every few seconds (with `spotify_playback` fresh, and the queue only when it is due or the track
-    changed), asks for a faster refresh with `v1:pace:spotify:<device id>` and queues a render of the screen.
+    What a device's Spotify is playing, and what's up next. While Spotify plays, the music provider rewrites it every
+    few seconds (with `spotify_playback` fresh, and the queue only when it is due or the track changed), asks for a
+    faster refresh with `v1:pace:spotify:<device id>` and queues a render of the screen.
 
     A Redis string of models.StoredPlayer (json), with a TTL of 180 s.
 
@@ -265,8 +265,8 @@ SPOTIFY_TTL_S = 180
 def spotify_top(device_id: str) -> str:
     """Return the key `v1:spotify-top:{device_id}`.
 
-    A device's Spotify and Apple Music top tracks and artists. Apart from the player's key because it's fetched far less
-    often (every half hour) and kept far longer.
+    A device's Spotify top tracks and artists. Apart from the player's key because it's fetched far less often (every
+    half hour) and kept far longer.
 
     A Redis string of models.StoredTop (json), with a TTL of 7200 s.
 

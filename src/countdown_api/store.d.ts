@@ -1114,12 +1114,11 @@ export interface components {
     };
     /** @description Glowmarkt's answer to GET /resource/<id>/readings, as it gave it: its `data` is [Unix seconds, kWh] pairs. The renderer reads it with its own model of Glowmarkt's answer. */
     GlowmarktReadings: Record<string, never>;
-    /** @description The value of v1:spotify:<device id>. Each service's part is in Spotify's own shape (/me/player/queue: its currently_playing, null when nothing plays, and its queue; Apple Music's made to look like it, from the last played track and the ones before it), null when the service is off for the device or couldn't be fetched. `spotify_playback` is how far into the track Spotify was, which is fetched far more often than the queue while something plays (see the `pace` key), so it has a time of its own. */
+    /** @description The value of v1:spotify:<device id>. `spotify` is in Spotify's own shape (/me/player/queue: its currently_playing, null when nothing plays, and its queue), null when Spotify is off for the device or couldn't be fetched. `spotify_playback` is how far into the track Spotify was, which is fetched far more often than the queue while something plays (see the `pace` key), so it has a time of its own. */
     StoredPlayer: {
       /** Format: date-time */
       fetched_at: string;
       spotify?: components["schemas"]["MusicQueue"] | null;
-      apple_music?: components["schemas"]["MusicQueue"] | null;
       spotify_playback?: components["schemas"]["SpotifyPlayback"] | null;
     };
     /** @description Where Spotify's player was, from /me/player/currently-playing, as of `fetched_at`. While `is_playing`, the position at a later time is `progress_ms` plus the time since `fetched_at`. `track_id` is the id of the track it was in (null for one without an id, a local file), so a reader can tell whether `spotify.currently_playing` is that track or an older one. Null or missing when nothing plays or Spotify is off. */
@@ -1130,20 +1129,19 @@ export interface components {
       progress_ms: number;
       track_id?: string | null;
     };
-    /** @description Spotify's /me/player/queue answer (or Apple Music's, made to look like it), as the provider got it. */
+    /** @description Spotify's /me/player/queue answer, as the provider got it. */
     MusicQueue: Record<string, never>;
-    /** @description The value of v1:spotify-top:<device id>: each service's top lists by Spotify's time range ("long_term", "short_term"), each its /me/top/tracks and /me/top/artists answers, null when the service is off for the device or couldn't be fetched. */
+    /** @description The value of v1:spotify-top:<device id>: Spotify's top lists by its time range ("long_term", "short_term"), each its /me/top/tracks and /me/top/artists answers, null when Spotify is off for the device or couldn't be fetched. */
     StoredTop: {
       /** Format: date-time */
       fetched_at: string;
       spotify?: components["schemas"]["MusicTopLists"] | null;
-      apple_music?: components["schemas"]["MusicTopLists"] | null;
     };
-    /** @description A service's top lists by Spotify's time range ("long_term", "short_term"). */
+    /** @description Spotify's top lists by its time range ("long_term", "short_term"). */
     MusicTopLists: {
       [key: string]: components["schemas"]["MusicTopRange"];
     };
-    /** @description A service's top tracks and artists over one time range, as its /top/tracks and /top/artists answer. */
+    /** @description Spotify's top tracks and artists over one time range, as its /top/tracks and /top/artists answer. */
     MusicTopRange: {
       tracks: Record<string, never>;
       artists: Record<string, never>;
@@ -1219,7 +1217,6 @@ export interface components {
       | "weather"
       | "notice_board"
       | "spotify"
-      | "apple_music"
       | "glowmarkt"
       | "developer"
       | "parcels"
@@ -1303,11 +1300,6 @@ export interface components {
       source: "tfl" | "entur" | "mta" | "lametro";
       /** @description The stop's id at its source. A NaPTAN id for tfl (490000077E, 940GZZLUOVL); an NSR StopPlace or Quay for entur (NSR:StopPlace:58381, NSR:Quay:7333); for mta, "MTA:" and the station's GTFS parent stop id (MTA:127, Times Sq-42 St), the station both ways, never one direction's platform (127N); for lametro, the feed and its GTFS stop id, as rail and bus stop ids overlap: "LAMETRO:rail:" and a Metro Rail station's parent station (LAMETRO:rail:80122S, 7th Street / Metro Center Station), the station both ways from all its platforms, or "LAMETRO:bus:" and a bus stop's stop_id (LAMETRO:bus:3), one side of the street. */
       id: string;
-    };
-    /** AppleMusic */
-    AppleMusic: {
-      /** @description Whether the Spotify area shows Apple Music too. Its data comes from the store, in Spotify's shapes, written by the broker's music provider, which holds the Apple token, so no token is sent here. Apple Music has no now playing or queue, so that is what was played last and before it, and top tracks and artists the broker counts from the plays it has seen. */
-      enabled: boolean;
     };
     /** Developer */
     Developer: {
@@ -1503,7 +1495,6 @@ export interface components {
       readonly format: "mono-1bpp-packed" | "png";
       style: components["schemas"]["EpaperStyle"];
       spotify: components["schemas"]["Spotify"];
-      apple_music: components["schemas"]["AppleMusic"];
       glowmarkt: components["schemas"]["Glowmarkt"];
       developer: components["schemas"]["Developer"];
       parcels: components["schemas"]["Parcels"];
@@ -2806,10 +2797,10 @@ export interface components {
       nrk_user_id: string;
     };
     /**
-     * @description A music service a screen shows, as the music provider fetches it.
+     * @description A music service a screen shows, as the music provider fetches it. Spotify is the only one.
      * @enum {string}
      */
-    InternalMusicService: "spotify" | "apple_music";
+    InternalMusicService: "spotify";
     /** @description The screens the music provider fetches for (listMusicTargets). */
     InternalMusicTargets: {
       /** @description By device id. */
@@ -2818,7 +2809,7 @@ export interface components {
     /** @description A screen with music on, and which services to fetch for it. */
     InternalMusicTarget: {
       device_id: components["schemas"]["DeviceId"];
-      /** @description `spotify` when it's switched on and linked, `apple_music` when it's switched on (connected or not), in that order. */
+      /** @description `spotify`, as a screen is a target only when Spotify is switched on and linked. Spotify is the only service now; the list stays so the providers that read it and the broker that answers it can be deployed apart. */
       services: components["schemas"]["InternalMusicService"][];
     };
     /** @description What getSpotifyProviderToken may be asked; the whole body may be left out. */
@@ -2833,35 +2824,6 @@ export interface components {
     InternalSpotifyToken: {
       /** @description The token, sent to Spotify as Authorization Bearer. Never logged. */
       access_token: string;
-    };
-    /** @description The tokens Apple Music's web API takes for the screen's owner (getAppleMusicTokens). */
-    InternalAppleMusicTokens: {
-      /** @description A MusicKit developer token (a JWT), signed by the broker, sent as Authorization Bearer. */
-      developer_token: string;
-      /** @description The owner's Music User Token, sent as Music-User-Token. Never logged. */
-      user_token: string;
-    };
-    /** @description One of Apple's song resources, as /me/recent/played/tracks answers it: its `id`, and its `attributes` (what the top lists name it by and show it with), the rest as Apple has it (its `type`, `href`), which the broker ignores. */
-    InternalAppleMusicSong: {
-      id: string;
-      attributes?: Record<string, never>;
-    } & {
-      [key: string]: unknown;
-    };
-    /** @description What logAppleMusicPlays is sent. */
-    InternalAppleMusicPlays: {
-      /** @description Apple's recently played tracks, newest first, as it answered them; empty when it answered none. */
-      songs: components["schemas"]["InternalAppleMusicSong"][];
-      /**
-       * @description Whether to answer the top lists too; they're wanted every half hour, not every read.
-       * @default true
-       */
-      top: boolean;
-    };
-    /** @description What logAppleMusicPlays answers. */
-    InternalAppleMusicTop: {
-      /** @description The owner's top tracks and artists counted from their play log, by Spotify's time range ("long_term", "short_term"), five of each, as v1:spotify-top's `apple_music` holds them; null when `top` was false. */
-      top: components["schemas"]["MusicTopLists"] | null;
     };
   };
   responses: never;
@@ -2903,7 +2865,6 @@ export type NearbyStopResult = components["schemas"]["NearbyStopResult"];
 export type NearPostcodesRequest = components["schemas"]["NearPostcodesRequest"];
 export type NearbyPostcode = components["schemas"]["NearbyPostcode"];
 export type DepartureStop = components["schemas"]["DepartureStop"];
-export type AppleMusic = components["schemas"]["AppleMusic"];
 export type Developer = components["schemas"]["Developer"];
 export type Parcels = components["schemas"]["Parcels"];
 export type Glowmarkt = components["schemas"]["Glowmarkt"];
@@ -3050,10 +3011,6 @@ export type InternalMusicTargets = components["schemas"]["InternalMusicTargets"]
 export type InternalMusicTarget = components["schemas"]["InternalMusicTarget"];
 export type InternalSpotifyTokenRequest = components["schemas"]["InternalSpotifyTokenRequest"];
 export type InternalSpotifyToken = components["schemas"]["InternalSpotifyToken"];
-export type InternalAppleMusicTokens = components["schemas"]["InternalAppleMusicTokens"];
-export type InternalAppleMusicSong = components["schemas"]["InternalAppleMusicSong"];
-export type InternalAppleMusicPlays = components["schemas"]["InternalAppleMusicPlays"];
-export type InternalAppleMusicTop = components["schemas"]["InternalAppleMusicTop"];
 export type $defs = Record<string, never>;
 export interface operations {
   registerDevice: {
@@ -3340,7 +3297,6 @@ export interface operations {
           | components["schemas"]["Weather"]
           | components["schemas"]["NoticeBoard"]
           | components["schemas"]["Spotify"]
-          | components["schemas"]["AppleMusic"]
           | components["schemas"]["Glowmarkt"]
           | components["schemas"]["Developer"]
           | components["schemas"]["Parcels"]

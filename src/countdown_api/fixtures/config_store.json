@@ -15,7 +15,6 @@
     "weather_lon": -0.12574,
     "postcode": "SE17 3LL",
     "spotify_enabled": true,
-    "apple_music_enabled": false,
     "developer_enabled": true,
     "parcels_enabled": true,
     "tfl_stop_ids": ["490000077E", "940GZZLUOVL", "NSR:StopPlace:58381", "MTA:127", "LAMETRO:rail:80122S"],
@@ -74,9 +73,6 @@
     },
     "spotify": {
       "enabled": true
-    },
-    "apple_music": {
-      "enabled": false
     },
     "glowmarkt": {
       "enabled": true

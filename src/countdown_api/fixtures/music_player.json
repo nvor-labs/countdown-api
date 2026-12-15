@@ -100,48 +100,6 @@
       }
     ]
   },
-  "apple_music": {
-    "currently_playing": {
-      "name": "Efecto",
-      "duration_ms": 213061,
-      "artists": [
-        {
-          "name": "Bad Bunny"
-        }
-      ],
-      "album": {
-        "name": "Un Verano Sin Ti",
-        "images": [
-          {
-            "width": 300,
-            "height": 300,
-            "url": "https://is5-ssl.mzstatic.com/x/300x300bb.jpg"
-          }
-        ]
-      }
-    },
-    "queue": [
-      {
-        "name": "Tití Me Preguntó",
-        "duration_ms": 213061,
-        "artists": [
-          {
-            "name": "Bad Bunny"
-          }
-        ],
-        "album": {
-          "name": "Un Verano Sin Ti",
-          "images": [
-            {
-              "width": 300,
-              "height": 300,
-              "url": "https://is5-ssl.mzstatic.com/x/300x300bb.jpg"
-            }
-          ]
-        }
-      }
-    ]
-  },
   "spotify_playback": {
     "fetched_at": "2026-10-17T12:00:00+00:00",
     "is_playing": true,
