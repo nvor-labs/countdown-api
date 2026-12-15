@@ -3268,7 +3268,9 @@ internal:
                 schema:
                   $ref: '#/$defs/InternalSpotifyToken'
           '400':
-            description: A body that isn't an object with `force_refresh` true or false.
+            description: >-
+              JSON that isn't an object, or whose `force_refresh` isn't true or false. A body that isn't JSON at all,
+              or is null, is taken as none.
             content:
               application/json:
                 schema:
