@@ -246,6 +246,15 @@ def test_the_keys_are_what_they_were() -> None:
     assert keys.BINS_TTL_S == 129_600
 
 
+def test_the_github_etag_key_is_the_digest_it_is_given() -> None:
+    # The developer provider's GitHub ETag cache, which countdown wrote as github-etag:<SHA-256> before it was here.
+    # countdown hashes the request itself, so the builder puts the digest in as it is.
+    digest = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+    assert keys.github_etag(digest) == f"v1:github-etag:{digest}"
+    assert keys.GITHUB_ETAG_PREFIX == "v1:github-etag:"
+    assert keys.GITHUB_ETAG_TTL_S == 3_600
+
+
 def test_the_bike_share_key_is_what_it_was() -> None:
     # A position as v1:sub:bikes has it, rounded to 4 places.
     assert keys.bikes("40.7580,-73.9855") == "v1:bikes:40.7580,-73.9855"
@@ -324,7 +333,8 @@ def test_owners_has_every_key_and_nothing_else() -> None:
 
 def test_the_owners_are_who_writes_each_key_today() -> None:
     # The broker's own keys are countdown-server's. The providers it used to run (glow, music, developer, parcel, NRK)
-    # are countdown's now, with their keys. Its one provider left, the bikes map, writes no key.
+    # are countdown's now, with their keys, the developer provider's GitHub ETag cache among them. Its one provider
+    # left, the bikes map, writes no key.
     both = {"render_jobs", "render_queued", "pace"}
     server = {"subscription", "sub_changed", "config", "pairing", "render_screens", "background_place"}
     assert {name for name, owners in keys.OWNERS.items() if len(owners) > 1} == both
@@ -332,6 +342,7 @@ def test_the_owners_are_who_writes_each_key_today() -> None:
     assert {name for name, owners in keys.OWNERS.items() if owners == (keys.OWNER_COUNTDOWN,)} == set(
         KEYS
     ) - both - server
+    assert keys.OWNERS["github_etag"] == (keys.OWNER_COUNTDOWN,)
 
 
 # --- the broker's internal API -------------------------------------------------------------------------------------

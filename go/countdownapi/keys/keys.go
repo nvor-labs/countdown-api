@@ -334,6 +334,27 @@ const DeveloperPrefix = "v1:developer:"
 // DeveloperTTL is the TTL of v1:developer:{device_id}.
 const DeveloperTTL = 900 * time.Second
 
+// GithubEtag returns the key v1:github-etag:{digest}.
+//
+// The developer provider's cache of GitHub's answers, by request: the ETag and the text of the last answer. The next
+// same request sends the ETag as If-None-Match, and a 304 (which doesn't count against GitHub's rate limit) reuses the
+// cached text. A missing key means the request is made in full.
+//
+// A Redis string of countdownapi.GitHubEtag (json), with a TTL of 3600 s: set when GitHub answers with an ETag; a 304
+// doesn't renew it, so an unchanged answer is fetched whole again about once an hour.
+//
+// Written by countdown's developer provider, for each GitHub API request it makes for a device in v1:sub:developer.
+// Read by countdown's developer provider, before making the same request again. Owned by countdown.
+func GithubEtag(digest string) string {
+	return "v1:github-etag:" + digest
+}
+
+// GithubEtagPrefix is what every v1:github-etag:{digest} key starts with, for SCAN and strings.TrimPrefix.
+const GithubEtagPrefix = "v1:github-etag:"
+
+// GithubEtagTTL is the TTL of v1:github-etag:{digest}.
+const GithubEtagTTL = 3600 * time.Second
+
 // Parcels returns the key v1:parcels:{device_id}.
 //
 // A device's active deliveries from the Parcel app, in the owner's own Parcel account, normalised to ParcelList.
@@ -836,6 +857,7 @@ var Owners = map[string][]string{
 	"spotify_top":      {OwnerCountdown},
 	"album_art":        {OwnerCountdown},
 	"developer":        {OwnerCountdown},
+	"github_etag":      {OwnerCountdown},
 	"parcels":          {OwnerCountdown},
 	"parcels_status":   {OwnerCountdown},
 	"podcasts":         {OwnerCountdown},

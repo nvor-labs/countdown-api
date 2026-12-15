@@ -1793,6 +1793,23 @@ class FrameReport(BaseModel):
     )
 
 
+class GitHubEtag(BaseModel):
+    """The ``GitHubEtag`` object.
+
+    The value of v1:github-etag:<digest>: a GitHub API answer the developer provider cached, with the
+    ETag GitHub gave it.
+    """
+
+    etag: str = Field(
+        description='The answer\'s ETag header, as GitHub sent it (W/"..." or "..."), to send back as If-None-Match.',
+    )
+    text: str = Field(
+        description=(
+            "The answer's body, as text: JSON, or a file's own text where the raw file was asked for (a workflow file)."
+        ),
+    )
+
+
 GlowmarktReadings = dict[str, Any]
 """Glowmarkt's answer to GET /resource/<id>/readings, as it gave it: its `data` is [Unix seconds, kWh]
 pairs. The renderer reads it with its own model of Glowmarkt's answer.

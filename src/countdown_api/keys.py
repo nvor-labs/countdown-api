@@ -329,6 +329,30 @@ DEVELOPER_PREFIX = "v1:developer:"
 DEVELOPER_TTL_S = 900
 
 
+def github_etag(digest: str) -> str:
+    """Return the key `v1:github-etag:{digest}`.
+
+    The developer provider's cache of GitHub's answers, by request: the ETag and the text of the last answer. The next
+    same request sends the ETag as If-None-Match, and a 304 (which doesn't count against GitHub's rate limit) reuses the
+    cached text. A missing key means the request is made in full.
+
+    A Redis string of models.GitHubEtag (json), with a TTL of 3600 s: set when GitHub answers with an ETag; a 304
+    doesn't renew it, so an unchanged answer is fetched whole again about once an hour.
+
+    Written by countdown's developer provider, for each GitHub API request it makes for a device in v1:sub:developer.
+    Read by countdown's developer provider, before making the same request again. Owned by countdown.
+    """
+    return f"v1:github-etag:{digest}"
+
+
+# What every `v1:github-etag:{digest}` key starts with, for SCAN and removeprefix().
+GITHUB_ETAG_PREFIX = "v1:github-etag:"
+
+
+# The TTL of `v1:github-etag:{digest}`, in seconds.
+GITHUB_ETAG_TTL_S = 3600
+
+
 def parcels(device_id: str) -> str:
     """Return the key `v1:parcels:{device_id}`.
 
@@ -869,6 +893,7 @@ OWNERS: dict[str, tuple[str, ...]] = {
     "spotify_top": (OWNER_COUNTDOWN,),
     "album_art": (OWNER_COUNTDOWN,),
     "developer": (OWNER_COUNTDOWN,),
+    "github_etag": (OWNER_COUNTDOWN,),
     "parcels": (OWNER_COUNTDOWN,),
     "parcels_status": (OWNER_COUNTDOWN,),
     "podcasts": (OWNER_COUNTDOWN,),

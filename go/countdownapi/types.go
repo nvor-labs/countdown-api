@@ -1810,6 +1810,15 @@ type FrameReport struct {
 	Metrics *string `json:"metrics,omitempty"`
 }
 
+// GitHubEtag The value of v1:github-etag:<digest>: a GitHub API answer the developer provider cached, with the ETag GitHub gave it.
+type GitHubEtag struct {
+	// Etag The answer's ETag header, as GitHub sent it (W/"..." or "..."), to send back as If-None-Match.
+	Etag string `json:"etag"`
+
+	// Text The answer's body, as text: JSON, or a file's own text where the raw file was asked for (a workflow file).
+	Text string `json:"text"`
+}
+
 // Glowmarkt defines model for Glowmarkt.
 type Glowmarkt struct {
 	// Enabled Whether the screen shows the energy panel. Its data comes from the store, which the broker's Glowmarkt provider fills, so no credentials are sent here.
