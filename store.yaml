@@ -184,8 +184,8 @@ keys:
     value: StoredEnergy
     encoding: json
     ttl_s: 86400
-    owner: [countdown-server, countdown]
-    written_by: the broker's glow provider, and countdown's while it moves there
+    owner: countdown
+    written_by: countdown's glow provider, for every device in v1:sub:glow
     read_by: the energy panel
     examples: [glow_energy.json]
     description: A Glow device's electricity use, as Glowmarkt gave it.
@@ -197,8 +197,8 @@ keys:
     value: StoredPlayer
     encoding: json
     ttl_s: 180
-    owner: [countdown-server, countdown]
-    written_by: the broker's music provider, and countdown's while it moves there
+    owner: countdown
+    written_by: countdown's music provider, for every device in v1:sub:spotify
     read_by: the Spotify area
     examples: [music_player.json]
     description: >-
@@ -213,8 +213,8 @@ keys:
     value: StoredTop
     encoding: json
     ttl_s: 7200
-    owner: [countdown-server, countdown]
-    written_by: the broker's music provider, and countdown's while it moves there
+    owner: countdown
+    written_by: countdown's music provider, for every device in v1:sub:spotify
     read_by: the Spotify area
     examples: [music_top.json]
     description: >-
@@ -230,8 +230,8 @@ keys:
     encoding: bytes
     ttl_s: 300
     ttl: renewed every minute a spotify key still shows it.
-    owner: [countdown-server, countdown]
-    written_by: the broker's music provider, and countdown's while it moves there
+    owner: countdown
+    written_by: countdown's music provider, for every cover a spotify key shows
     read_by: the Spotify area
     examples: [music_art.json, music_art.jpg]
     description: >-
@@ -245,8 +245,8 @@ keys:
     value: StoredDeveloper
     encoding: json
     ttl_s: 900
-    owner: [countdown-server, countdown]
-    written_by: the broker's developer provider, and countdown's while it moves there
+    owner: countdown
+    written_by: countdown's developer provider, for every device in v1:sub:developer
     read_by: the developer panel
     examples: [developer.json]
     description: A device's developer panel data (GitHub summary and AI plans).
@@ -262,8 +262,8 @@ keys:
       twelve hours, so the last answer outlasts the night, when the provider doesn't poll; a screen then shows a
       parcel's last known state rather than nothing, and `fetched_at` says how old it is. Rewritten (and so renewed) on
       every poll that gets an answer.
-    owner: [countdown-server, countdown]
-    written_by: the broker's parcel provider, and countdown's while it moves there
+    owner: countdown
+    written_by: countdown's parcel provider, for every device in v1:sub:parcel
     read_by: the parcels panel and its parcel notices, the broker's `getNotices`
     examples: [parcels.json]
     description: >-
@@ -282,8 +282,8 @@ keys:
     ttl: >-
       a day, renewed on every poll that reaches Parcel. `invalid_key` isn't renewed, as the provider stops polling the
       key until its config is saved again, so it lapses to a missing key a day later.
-    owner: [countdown-server, countdown]
-    written_by: the broker's parcel provider, and countdown's while it moves there
+    owner: countdown
+    written_by: countdown's parcel provider, for every device in v1:sub:parcel
     read_by: the broker, for the link status on the config page
     examples: [parcels.json]
     description: >-
@@ -300,8 +300,8 @@ keys:
     ttl: >-
       six hours, renewed on every poll that gets an answer, so a short NRK outage still leaves the last list to show;
       `fetched_at` says how old it is.
-    owner: [countdown-server, countdown]
-    written_by: the broker's NRK provider, and countdown's while it moves there
+    owner: countdown
+    written_by: countdown's NRK provider, for every device in v1:sub:nrk
     read_by: the broker's `getPodcasts` and getFeed's `podcasts` event
     examples: [podcasts.json]
     description: >-
