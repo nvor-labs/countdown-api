@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        repository: [nvorkinn/countdown, nvorkinn/countdown-server, nvorkinn/the-max-mix, nvorkinn/countdown-esp32]
+        repository: [nvor-labs/countdown, nvor-labs/countdown-server, nvor-labs/the-max-mix, nvor-labs/countdown-esp32]
     steps:
       - name: Send countdown-api-main to ${{ matrix.repository }}
         env:
