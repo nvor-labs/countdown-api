@@ -29,7 +29,7 @@ jobs:
           java-version: 25
       # oapi-codegen, which writes the Go package (go/countdownapi), runs as `go tool oapi-codegen`: go.mod pins it,
       # and the Go it asks for.
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       # openapi-codegen comes from a release of its repository, whose hash uv.lock records; the dev group also has
