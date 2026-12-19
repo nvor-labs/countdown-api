@@ -3156,6 +3156,13 @@ export interface operations {
         };
         content?: never;
       };
+      /** @description A touchscreen that isn't paired yet. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
       /** @description An e-paper screen, which reports through pollFrame. */
       409: {
         headers: {

@@ -789,6 +789,8 @@ paths:
           description: A report that isn't a KioskHealthReport.
         '401':
           description: A missing or unknown secret.
+        '403':
+          description: A touchscreen that isn't paired yet.
         '409':
           description: An e-paper screen, which reports through pollFrame.
       x-examples: [kiosk_health.json]
