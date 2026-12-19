@@ -734,6 +734,9 @@
           "401": {
             "description": "A missing or unknown secret."
           },
+          "403": {
+            "description": "A touchscreen that isn't paired yet."
+          },
           "409": {
             "description": "An e-paper screen, which reports through pollFrame."
           }
