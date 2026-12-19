@@ -8,7 +8,7 @@ requires-python = ">=3.15"
 dependencies = ["pydantic"]
 
 [build-system]
-requires = ["uv_build>=0.12.0,<0.14.0"]
+requires = ["uv_build>=0.14.0,<0.15.0"]
 build-backend = "uv_build"
 
 # src/countdown_api/ is committed, but generate.py writes most of it from store.yaml (with openapi-codegen for the
@@ -20,7 +20,7 @@ build-backend = "uv_build"
 # with private_source_authentication_failure), which stopped every update of uv.lock here and in countdown. Renovate
 # bumps the tag and the lock together; by hand, change the tag here and run `uv lock --upgrade-package openapi-codegen`.
 [tool.uv.sources]
-openapi-codegen = { git = "https://github.com/nvorkinn/openapi-codegen", tag = "v2.4.0" }
+openapi-codegen = { git = "https://github.com/nvorkinn/openapi-codegen", tag = "v2.5.0" }
 
 [dependency-groups]
 # pytest, jsonschema and pyicumessageformat for the contract's own tests (tests/): jsonschema checks every example
