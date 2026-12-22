@@ -185,6 +185,7 @@ def test_the_keys_are_what_they_were() -> None:
     assert keys.config(device) == "v1:config:a1b2c3d4e5f6"
     assert keys.pairing(device) == "v1:pairing:a1b2c3d4e5f6"
     assert keys.RENDER_SCREENS == "v1:render:screens"
+    assert (keys.DEVICE_STATUS, keys.DEVICE_STATUS_CHANGED) == ("v1:device-status", "v1:device-status:changed")
     assert keys.RENDER_JOBS == "v1:render:jobs"
     assert keys.render_queued(device) == "v1:render:queued:a1b2c3d4e5f6"
     assert keys.frame(device) == "v1:frame:a1b2c3d4e5f6"
@@ -336,7 +337,16 @@ def test_the_owners_are_who_writes_each_key_today() -> None:
     # are countdown's now, with their keys, the developer provider's GitHub ETag cache among them. Its one provider
     # left, the bikes map, writes no key.
     both = {"render_jobs", "render_queued", "pace"}
-    server = {"subscription", "sub_changed", "config", "pairing", "render_screens", "background_place"}
+    server = {
+        "subscription",
+        "sub_changed",
+        "config",
+        "pairing",
+        "render_screens",
+        "background_place",
+        "device_status",
+        "device_status_changed",
+    }
     assert {name for name, owners in keys.OWNERS.items() if len(owners) > 1} == both
     assert {name for name, owners in keys.OWNERS.items() if owners == (keys.OWNER_COUNTDOWN_SERVER,)} == server
     assert {name for name, owners in keys.OWNERS.items() if owners == (keys.OWNER_COUNTDOWN,)} == set(

@@ -179,6 +179,35 @@ const PairingTTL = 600 * time.Second
 // Example: src/countdown_api/fixtures, render_screens.json.
 const RenderScreens = "v1:render:screens"
 
+// DeviceStatus is the key v1:device-status.
+//
+// Every touchscreen's latest state: device id to its DeviceStatus, as JSON, each report over the last, with no history.
+// One hash rather than a key each, so its reader needs no SCAN, which Redis lets a user run over every key's name or
+// none. No TTL: a touchscreen that stops reporting stays, with when it last did (received_at). Redis keeps nothing on
+// disk, so after a restart a touchscreen is missing until its next report.
+//
+// A Redis hash of countdownapi.DeviceStatuses (json), with no TTL.
+//
+// Written by the broker, one field at a time: HSET with each health report a paired touchscreen sends (reportHealth),
+// HDEL when it is unpaired, handed on or gone. Read by Devi (nvor-labs/devi), the admin's app, as a Redis user of its
+// own that can only read this hash and subscribe to device_status_changed. Owned by countdown-server.
+//
+// Example: src/countdown_api/fixtures, device_status.json.
+const DeviceStatus = "v1:device-status"
+
+// DeviceStatusChanged is the channel v1:device-status:changed.
+//
+// A pub/sub channel, not a key; the message is the id of the device whose field changed. A reader that wasn't
+// subscribed has missed it, so on every connection it subscribes first and then reads the whole hash.
+//
+// A pub/sub channel of countdownapi.DeviceId (text).
+//
+// Written by the broker, after each write to device_status, a deleted field's too. Read by Devi, which then reads that
+// device's field; one that isn't there any more is a touchscreen to drop. Owned by countdown-server.
+//
+// Example: src/countdown_api/fixtures, device_status.json.
+const DeviceStatusChanged = "v1:device-status:changed"
+
 // RenderJobs is the key v1:render:jobs.
 //
 // The render pool's job queue, of device ids; a screen is in it at most once (render_queued).
@@ -844,43 +873,45 @@ const BinsTTL = 129600 * time.Second
 // contract (`spotify_top`, not SpotifyTop): countdown-server, countdown, or both, where both write it. Deleting a key
 // isn't writing it: the broker deletes a device's keys whoever owns them.
 var Owners = map[string][]string{
-	"subscription":     {OwnerCountdownServer},
-	"sub_changed":      {OwnerCountdownServer},
-	"config":           {OwnerCountdownServer},
-	"pairing":          {OwnerCountdownServer},
-	"render_screens":   {OwnerCountdownServer},
-	"render_jobs":      {OwnerCountdownServer, OwnerCountdown},
-	"render_queued":    {OwnerCountdownServer, OwnerCountdown},
-	"frame":            {OwnerCountdown},
-	"energy":           {OwnerCountdown},
-	"spotify":          {OwnerCountdown},
-	"spotify_top":      {OwnerCountdown},
-	"album_art":        {OwnerCountdown},
-	"developer":        {OwnerCountdown},
-	"github_etag":      {OwnerCountdown},
-	"parcels":          {OwnerCountdown},
-	"parcels_status":   {OwnerCountdown},
-	"podcasts":         {OwnerCountdown},
-	"pace":             {OwnerCountdownServer, OwnerCountdown},
-	"departures":       {OwnerCountdown},
-	"bikes":            {OwnerCountdown},
-	"weather":          {OwnerCountdown},
-	"background":       {OwnerCountdown},
-	"background_image": {OwnerCountdown},
-	"background_place": {OwnerCountdownServer},
-	"tfl_line_status":  {OwnerCountdown},
-	"tfl_stations":     {OwnerCountdown},
-	"tfl_roads":        {OwnerCountdown},
-	"tfl_network":      {OwnerCountdown},
-	"entur_situations": {OwnerCountdown},
-	"met_office":       {OwnerCountdown},
-	"bank_holidays":    {OwnerCountdown},
-	"location":         {OwnerCountdown},
-	"floods":           {OwnerCountdown},
-	"metalerts":        {OwnerCountdown},
-	"nws":              {OwnerCountdown},
-	"mta_alerts":       {OwnerCountdown},
-	"bins":             {OwnerCountdown},
+	"subscription":          {OwnerCountdownServer},
+	"sub_changed":           {OwnerCountdownServer},
+	"config":                {OwnerCountdownServer},
+	"pairing":               {OwnerCountdownServer},
+	"render_screens":        {OwnerCountdownServer},
+	"device_status":         {OwnerCountdownServer},
+	"device_status_changed": {OwnerCountdownServer},
+	"render_jobs":           {OwnerCountdownServer, OwnerCountdown},
+	"render_queued":         {OwnerCountdownServer, OwnerCountdown},
+	"frame":                 {OwnerCountdown},
+	"energy":                {OwnerCountdown},
+	"spotify":               {OwnerCountdown},
+	"spotify_top":           {OwnerCountdown},
+	"album_art":             {OwnerCountdown},
+	"developer":             {OwnerCountdown},
+	"github_etag":           {OwnerCountdown},
+	"parcels":               {OwnerCountdown},
+	"parcels_status":        {OwnerCountdown},
+	"podcasts":              {OwnerCountdown},
+	"pace":                  {OwnerCountdownServer, OwnerCountdown},
+	"departures":            {OwnerCountdown},
+	"bikes":                 {OwnerCountdown},
+	"weather":               {OwnerCountdown},
+	"background":            {OwnerCountdown},
+	"background_image":      {OwnerCountdown},
+	"background_place":      {OwnerCountdownServer},
+	"tfl_line_status":       {OwnerCountdown},
+	"tfl_stations":          {OwnerCountdown},
+	"tfl_roads":             {OwnerCountdown},
+	"tfl_network":           {OwnerCountdown},
+	"entur_situations":      {OwnerCountdown},
+	"met_office":            {OwnerCountdown},
+	"bank_holidays":         {OwnerCountdown},
+	"location":              {OwnerCountdown},
+	"floods":                {OwnerCountdown},
+	"metalerts":             {OwnerCountdown},
+	"nws":                   {OwnerCountdown},
+	"mta_alerts":            {OwnerCountdown},
+	"bins":                  {OwnerCountdown},
 }
 
 // sha1Hex returns the hex SHA1 of text's UTF-8 bytes: a hashed parameter, as its key has it.

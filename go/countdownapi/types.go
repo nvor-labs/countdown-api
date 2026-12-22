@@ -401,6 +401,54 @@ func (e KioskLogLineLevel) Valid() bool {
 	}
 }
 
+// Defines values for KioskStatusScreen.
+const (
+	Asleep KioskStatusScreen = "asleep"
+	Awake  KioskStatusScreen = "awake"
+	Dimmed KioskStatusScreen = "dimmed"
+)
+
+// Valid indicates whether the value is a known member of the KioskStatusScreen enum.
+func (e KioskStatusScreen) Valid() bool {
+	switch e {
+	case Asleep:
+		return true
+	case Awake:
+		return true
+	case Dimmed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KioskStatusTailscale.
+const (
+	KioskStatusTailscaleJoined    KioskStatusTailscale = "joined"
+	KioskStatusTailscaleNotJoined KioskStatusTailscale = "not-joined"
+	KioskStatusTailscaleOff       KioskStatusTailscale = "off"
+	KioskStatusTailscaleUnknown   KioskStatusTailscale = "unknown"
+	KioskStatusTailscaleWaiting   KioskStatusTailscale = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the KioskStatusTailscale enum.
+func (e KioskStatusTailscale) Valid() bool {
+	switch e {
+	case KioskStatusTailscaleJoined:
+		return true
+	case KioskStatusTailscaleNotJoined:
+		return true
+	case KioskStatusTailscaleOff:
+		return true
+	case KioskStatusTailscaleUnknown:
+		return true
+	case KioskStatusTailscaleWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for KioskUpdateFailureResult.
 const (
 	KioskUpdateFailureResultFailed     KioskUpdateFailureResult = "failed"
@@ -1629,6 +1677,27 @@ type DeviceRegistration struct {
 // DeviceRegistrationFormat The format an e-paper screen takes its frame in, as its config's format.
 type DeviceRegistrationFormat string
 
+// DeviceStatus A touchscreen's latest state, a field of v1:device-status: its last health report (KioskHealthReport), as the broker keeps it. Its errors and a failed update aren't here: they are logs.
+type DeviceStatus struct {
+	// Name The name its owner gave it, or the one it registered with, as the broker had it when it took the report; null when it has neither.
+	Name *string `json:"name"`
+
+	// ReceivedAt When the broker took the report, by its own clock, in UTC.
+	ReceivedAt time.Time `json:"received_at"`
+
+	// Status What it is doing; null for a kiosk whose version doesn't report it.
+	Status *KioskStatus `json:"status"`
+
+	// Version The version it runs.
+	Version string `json:"version"`
+
+	// Vitals How its Pi is; null for a kiosk whose version doesn't report it.
+	Vitals *KioskVitals `json:"vitals"`
+}
+
+// DeviceStatuses v1:device-status, device id to the touchscreen's latest state.
+type DeviceStatuses map[string]DeviceStatus
+
 // DeviceType What kind of device: an e-paper screen (countdown-esp32), which shows the frames the render pool draws, or a touchscreen, which draws itself from its config.
 type DeviceType string
 
@@ -1947,16 +2016,25 @@ type InternalSpotifyTokenRequest struct {
 	ForceRefresh *bool `json:"force_refresh,omitempty"`
 }
 
-// KioskHealthReport What POST /api/devices/health takes: the version a touchscreen kiosk runs, and its last nightly update if that failed and it hasn't reported it yet. The broker sets the device's id itself, from the secret.
+// KioskHealthReport What POST /api/devices/health takes: the version a touchscreen kiosk runs, its last nightly update if that failed and it hasn't reported it yet, and how it is now. A kiosk on a version from before status, vitals and errors sends none of the three. The broker sets the device's id itself, from the secret.
 type KioskHealthReport struct {
+	// Errors What the kiosk's app and services logged as a warning or worse since the last report the broker took, oldest first; at most this many, the newest.
+	Errors *[]KioskLogLine `json:"errors,omitempty"`
+
+	// Status What a touchscreen kiosk is doing now, as its debug console's status shows it. Never what plays: only whether something does.
+	Status *KioskStatus `json:"status,omitempty"`
+
 	// UpdateFailure The last nightly update, when it failed and the kiosk hasn't reported it yet; null otherwise.
 	UpdateFailure *KioskUpdateFailure `json:"update_failure"`
 
 	// Version The version running now.
 	Version string `json:"version"`
+
+	// Vitals A touchscreen kiosk's Raspberry Pi, as it was when it reported. Each is null when it couldn't be read, so one that fails never costs the rest.
+	Vitals *KioskVitals `json:"vitals,omitempty"`
 }
 
-// KioskLogLine A line of the kiosk's journal, in a KioskUpdateFailure. The broker sets its service, host and device_id itself, and dates it at its `at`.
+// KioskLogLine A line of the kiosk's journal, in a KioskHealthReport's errors or a KioskUpdateFailure. The broker sets its service, host and device_id itself, and dates it at its `at`.
 type KioskLogLine struct {
 	// UnderscoreMsg The line itself.
 	UnderscoreMsg string `json:"_msg"`
@@ -1967,12 +2045,48 @@ type KioskLogLine struct {
 	// Level How serious it is, as VictoriaLogs names its levels.
 	Level KioskLogLineLevel `json:"level"`
 
-	// Unit The systemd unit that logged it (kiosk-update.service).
+	// Unit The systemd unit that logged it, a system one or a user's (kiosk-server.service).
 	Unit *string `json:"unit,omitempty"`
 }
 
 // KioskLogLineLevel How serious it is, as VictoriaLogs names its levels.
 type KioskLogLineLevel string
+
+// KioskStatus What a touchscreen kiosk is doing now, as its debug console's status shows it. Never what plays: only whether something does.
+type KioskStatus struct {
+	// ActiveDevice The name of the device Spotify plays on (a speaker, a phone, the kiosk); null for none.
+	ActiveDevice *string `json:"active_device"`
+
+	// PlayerActive Whether its own player is the one Spotify plays on.
+	PlayerActive bool `json:"player_active"`
+
+	// PlayerReady Whether its own Spotify player is connected, so that it can be played on.
+	PlayerReady bool `json:"player_ready"`
+
+	// Playing Whether something plays.
+	Playing bool `json:"playing"`
+
+	// Problem What is wrong now, in the kiosk's own words; null when nothing is.
+	Problem *string `json:"problem"`
+
+	// Screen Its screen.
+	Screen KioskStatusScreen `json:"screen"`
+
+	// SonosGroup The name of the Sonos group it follows; null while it follows none.
+	SonosGroup *string `json:"sonos_group"`
+
+	// SpotifySignedIn Whether the person active on it is signed in to Spotify.
+	SpotifySignedIn bool `json:"spotify_signed_in"`
+
+	// Tailscale Whether it is on the admin's tailnet: Tailscale isn't running (off), it hasn't joined (not-joined), it has and waits for the admin's approval (waiting), it is on it (joined), or it couldn't tell (unknown).
+	Tailscale KioskStatusTailscale `json:"tailscale"`
+}
+
+// KioskStatusScreen Its screen.
+type KioskStatusScreen string
+
+// KioskStatusTailscale Whether it is on the admin's tailnet: Tailscale isn't running (off), it hasn't joined (not-joined), it has and waits for the admin's approval (waiting), it is on it (joined), or it couldn't tell (unknown).
+type KioskStatusTailscale string
 
 // KioskUpdateFailure A nightly update that failed, and what the kiosk logged while it ran.
 type KioskUpdateFailure struct {
@@ -1991,6 +2105,30 @@ type KioskUpdateFailure struct {
 
 // KioskUpdateFailureResult What came of it: an install that failed (failed), or a new version that wasn't healthy, so the old one is back (rolled_back).
 type KioskUpdateFailureResult string
+
+// KioskVitals A touchscreen kiosk's Raspberry Pi, as it was when it reported. Each is null when it couldn't be read, so one that fails never costs the rest.
+type KioskVitals struct {
+	// CPUTempC The processor's temperature, in degrees Celsius. A Pi starts slowing itself down at 80.
+	CPUTempC *float64 `json:"cpu_temp_c"`
+
+	// DiskFreeMb The space free on the disk the kiosk keeps its data on, in megabytes (1,000,000 bytes).
+	DiskFreeMb *int `json:"disk_free_mb"`
+
+	// MemoryAvailableMb The memory a program could still take (Linux's MemAvailable), in megabytes (1,000,000 bytes).
+	MemoryAvailableMb *int `json:"memory_available_mb"`
+
+	// Throttled Whether the Pi is slowed down right now (bit 2 of `vcgencmd get_throttled`), not whether it has been since it started.
+	Throttled *bool `json:"throttled"`
+
+	// UnderVoltage Whether its power supply gives too little right now (bit 0 of `vcgencmd get_throttled`), not whether it has since it started.
+	UnderVoltage *bool `json:"under_voltage"`
+
+	// UptimeS How long the Pi has been up, in seconds.
+	UptimeS *int `json:"uptime_s"`
+
+	// WifiRssiDbm The Wi-Fi's signal, in dBm (-50 is strong, -80 weak); null on a cable too.
+	WifiRssiDbm *int `json:"wifi_rssi_dbm"`
+}
 
 // Layout A layout an e-paper screen can be drawn in (EpaperStyle's layout says which sizes have which).
 type Layout string

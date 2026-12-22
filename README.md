@@ -24,6 +24,8 @@ call for the devices to fetch for and their tokens, which no device calls.
 | `v1:config:<device id>` | string, JSON | `ConfigResponse` | none | the broker | the render pool |
 | `v1:pairing:<device id>` | string, JSON | `ConfigResponse` (`pairing_code` set) | 600 s, the code's own | the broker | the render pool |
 | `v1:render:screens` | hash | `RenderScreens` (device id to slug) | none | the broker | the render pool |
+| `v1:device-status` | hash, JSON | `DeviceStatuses` (device id to `DeviceStatus`) | none | the broker, with each touchscreen's health report | Devi, the admin's app |
+| `v1:device-status:changed` | channel | `DeviceId` | | the broker, after each write to the hash | Devi |
 | `v1:render:jobs` | list | `RenderJobs` (device ids) | none | the enqueue script | the render workers |
 | `v1:render:queued:<device id>` | string | `RenderQueuedFlag` | 60,000 ms | the enqueue script | the claim script |
 | `v1:frame:<device id>` | hash, bytes | `FrameRecord` | 86,400 s | the render pool | the broker |
@@ -86,7 +88,7 @@ its SHA1 (what `EVALSHA` calls it by) is the same everywhere.
 | --- | --- | --- | --- |
 | `POST /api/devices/register` | `DeviceRegistration` | `DeviceRegistered` (201 new, 200 again) | a device's identity, from a secret it keeps, and its size; an e-paper screen's also says its frame format |
 | `POST /api/frame` | `FrameReport`, `If-None-Match` | the frame's bytes with its `ETag` (200), or 304, 404, 409; `Retry-After` | an e-paper screen's poll for its frame, in a loop, sleeping `Retry-After` between; its body is what it measured and logged since the last |
-| `POST /api/devices/health` | `KioskHealthReport` | 204; 403 until it's paired, 409 for an e-paper screen | a touchscreen kiosk's ping, every 15 minutes or so: the version it runs, and a failed nightly update it hasn't reported yet with that update's logs; the server records the ping in VictoriaMetrics (`kiosk_up`) and forwards the logs to VictoriaLogs |
+| `POST /api/devices/health` | `KioskHealthReport` | 204; 403 until it's paired, 409 for an e-paper screen | a touchscreen kiosk's report, every 15 minutes or so and soon after its status changes: the version it runs, its status, its Pi's vitals, the errors it logged since the last, and a failed nightly update it hasn't reported yet with that update's logs; the server keeps the latest status and vitals in `v1:device-status`, records the ping (`kiosk_up`) and the numbers in VictoriaMetrics and forwards the logs to VictoriaLogs |
 | `GET /api/devices/config` | | `ConfigResponse`, its version as `ETag` | the device's config: for an e-paper screen, the pairing value (`pairing_code` set) until it's paired |
 | `PUT /api/devices/config` | `ConfigResponse` | `ConfigResponse` | save it whole, from a device's own settings panel; its read-only fields sent as they came; `If-Match` optional |
 | `PUT /api/devices/config/{section}` | a section (`ConfigSection` names it), `If-Match` | `ConfigResponse`, its new `ETag` | save one section whole; 409 when `If-Match` is stale, so the caller reloads instead of overwriting |

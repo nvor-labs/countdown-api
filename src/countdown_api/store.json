@@ -88,6 +88,28 @@
       "examples": ["render_screens.json"],
       "description": "The screens the render pool draws: device id to slug, the slug naming the screen in the pool's metrics (their `device` label)."
     },
+    "device_status": {
+      "pattern": "v1:device-status",
+      "redis": "hash",
+      "value": "DeviceStatuses",
+      "encoding": "json",
+      "owner": "countdown-server",
+      "written_by": "the broker, one field at a time: HSET with each health report a paired touchscreen sends (reportHealth), HDEL when it is unpaired, handed on or gone",
+      "read_by": "Devi (nvor-labs/devi), the admin's app, as a Redis user of its own that can only read this hash and subscribe to device_status_changed",
+      "examples": ["device_status.json"],
+      "description": "Every touchscreen's latest state: device id to its DeviceStatus, as JSON, each report over the last, with no history. One hash rather than a key each, so its reader needs no SCAN, which Redis lets a user run over every key's name or none. No TTL: a touchscreen that stops reporting stays, with when it last did (received_at). Redis keeps nothing on disk, so after a restart a touchscreen is missing until its next report."
+    },
+    "device_status_changed": {
+      "pattern": "v1:device-status:changed",
+      "redis": "channel",
+      "value": "DeviceId",
+      "encoding": "text",
+      "owner": "countdown-server",
+      "written_by": "the broker, after each write to device_status, a deleted field's too",
+      "read_by": "Devi, which then reads that device's field; one that isn't there any more is a touchscreen to drop",
+      "examples": ["device_status.json"],
+      "description": "A pub/sub channel, not a key; the message is the id of the device whose field changed. A reader that wasn't subscribed has missed it, so on every connection it subscribes first and then reads the whole hash."
+    },
     "render_jobs": {
       "pattern": "v1:render:jobs",
       "redis": "list",
@@ -708,7 +730,7 @@
       "post": {
         "operationId": "reportHealth",
         "summary": "A touchscreen's health report.",
-        "description": "What a touchscreen (a kiosk) sends on a timer, every 15 minutes or so (KioskHealthReport): the version it runs, and its last nightly update if that failed and it hasn't reported it yet, with the update's logs. The broker stamps the device's id on it and forwards it: each report as a ping to VictoriaMetrics (kiosk_up, so its last sample is when the kiosk was last seen), and a failed update's logs to VictoriaLogs. One it can't forward still answers 204. An e-paper screen reports with its poll instead (pollFrame), so is a 409.",
+        "description": "What a touchscreen (a kiosk) sends every 15 minutes or so, and soon after its status changes (KioskHealthReport): the version it runs, its status, its Pi's vitals, the errors it logged since the last report, and its last nightly update if that failed and it hasn't reported it yet, with the update's logs. The broker stamps the device's id on it, keeps the latest status and vitals in the store (v1:device-status) and forwards the rest: each report as a ping to VictoriaMetrics (kiosk_up, so its last sample is when the kiosk was last seen) with its numbers, and the errors and a failed update's logs to VictoriaLogs. One it can't keep or forward still answers 204. An e-paper screen reports with its poll instead (pollFrame), so is a 409.",
         "security": [
           {
             "deviceSecret": []
@@ -4842,7 +4864,7 @@
       "required": ["_msg"]
     },
     "KioskHealthReport": {
-      "description": "What POST /api/devices/health takes: the version a touchscreen kiosk runs, and its last nightly update if that failed and it hasn't reported it yet. The broker sets the device's id itself, from the secret.",
+      "description": "What POST /api/devices/health takes: the version a touchscreen kiosk runs, its last nightly update if that failed and it hasn't reported it yet, and how it is now. A kiosk on a version from before status, vitals and errors sends none of the three. The broker sets the device's id itself, from the secret.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4861,9 +4883,257 @@
               "type": "null"
             }
           ]
+        },
+        "status": {
+          "$ref": "#/$defs/KioskStatus"
+        },
+        "vitals": {
+          "$ref": "#/$defs/KioskVitals"
+        },
+        "errors": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/KioskLogLine"
+          },
+          "description": "What the kiosk's app and services logged as a warning or worse since the last report the broker took, oldest first; at most this many, the newest."
         }
       },
       "required": ["version", "update_failure"]
+    },
+    "KioskStatus": {
+      "description": "What a touchscreen kiosk is doing now, as its debug console's status shows it. Never what plays: only whether something does.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "spotify_signed_in": {
+          "type": "boolean",
+          "description": "Whether the person active on it is signed in to Spotify."
+        },
+        "player_ready": {
+          "type": "boolean",
+          "description": "Whether its own Spotify player is connected, so that it can be played on."
+        },
+        "player_active": {
+          "type": "boolean",
+          "description": "Whether its own player is the one Spotify plays on."
+        },
+        "active_device": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the device Spotify plays on (a speaker, a phone, the kiosk); null for none."
+        },
+        "playing": {
+          "type": "boolean",
+          "description": "Whether something plays."
+        },
+        "sonos_group": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the Sonos group it follows; null while it follows none."
+        },
+        "screen": {
+          "enum": ["awake", "dimmed", "asleep"],
+          "type": "string",
+          "description": "Its screen."
+        },
+        "tailscale": {
+          "enum": ["off", "not-joined", "waiting", "joined", "unknown"],
+          "type": "string",
+          "description": "Whether it is on the admin's tailnet: Tailscale isn't running (off), it hasn't joined (not-joined), it has and waits for the admin's approval (waiting), it is on it (joined), or it couldn't tell (unknown)."
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What is wrong now, in the kiosk's own words; null when nothing is."
+        }
+      },
+      "required": [
+        "spotify_signed_in",
+        "player_ready",
+        "player_active",
+        "active_device",
+        "playing",
+        "sonos_group",
+        "screen",
+        "tailscale",
+        "problem"
+      ]
+    },
+    "KioskVitals": {
+      "description": "A touchscreen kiosk's Raspberry Pi, as it was when it reported. Each is null when it couldn't be read, so one that fails never costs the rest.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cpu_temp_c": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The processor's temperature, in degrees Celsius. A Pi starts slowing itself down at 80."
+        },
+        "throttled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the Pi is slowed down right now (bit 2 of `vcgencmd get_throttled`), not whether it has been since it started."
+        },
+        "under_voltage": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether its power supply gives too little right now (bit 0 of `vcgencmd get_throttled`), not whether it has since it started."
+        },
+        "uptime_s": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How long the Pi has been up, in seconds."
+        },
+        "disk_free_mb": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The space free on the disk the kiosk keeps its data on, in megabytes (1,000,000 bytes)."
+        },
+        "memory_available_mb": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The memory a program could still take (Linux's MemAvailable), in megabytes (1,000,000 bytes)."
+        },
+        "wifi_rssi_dbm": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Wi-Fi's signal, in dBm (-50 is strong, -80 weak); null on a cable too."
+        }
+      },
+      "required": [
+        "cpu_temp_c",
+        "throttled",
+        "under_voltage",
+        "uptime_s",
+        "disk_free_mb",
+        "memory_available_mb",
+        "wifi_rssi_dbm"
+      ]
+    },
+    "DeviceStatus": {
+      "description": "A touchscreen's latest state, a field of v1:device-status: its last health report (KioskHealthReport), as the broker keeps it. Its errors and a failed update aren't here: they are logs.",
+      "type": "object",
+      "properties": {
+        "received_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the broker took the report, by its own clock, in UTC."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name its owner gave it, or the one it registered with, as the broker had it when it took the report; null when it has neither."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The version it runs."
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KioskStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is doing; null for a kiosk whose version doesn't report it."
+        },
+        "vitals": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KioskVitals"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How its Pi is; null for a kiosk whose version doesn't report it."
+        }
+      },
+      "required": ["received_at", "name", "version", "status", "vitals"]
+    },
+    "DeviceStatuses": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/DeviceId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/DeviceStatus"
+      },
+      "description": "v1:device-status, device id to the touchscreen's latest state."
     },
     "KioskUpdateFailure": {
       "description": "A nightly update that failed, and what the kiosk logged while it ran.",
@@ -4903,7 +5173,7 @@
       "required": ["at", "version", "result", "logs"]
     },
     "KioskLogLine": {
-      "description": "A line of the kiosk's journal, in a KioskUpdateFailure. The broker sets its service, host and device_id itself, and dates it at its `at`.",
+      "description": "A line of the kiosk's journal, in a KioskHealthReport's errors or a KioskUpdateFailure. The broker sets its service, host and device_id itself, and dates it at its `at`.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -4923,7 +5193,7 @@
         },
         "unit": {
           "type": "string",
-          "description": "The systemd unit that logged it (kiosk-update.service)."
+          "description": "The systemd unit that logged it, a system one or a user's (kiosk-server.service)."
         }
       },
       "required": ["at", "level", "_msg"]

@@ -266,6 +266,69 @@ def test_a_kiosks_health_report_is_what_it_says() -> None:
     assert check("KioskHealthReport", {"version": "2026.12.1", "update_failure": None}).update_failure is None
 
 
+STATUS_REPORT = fixtures.load("kiosk_health.json")["status_report"]
+
+
+def test_a_kiosks_health_report_carries_its_status_its_vitals_and_its_errors() -> None:
+    report = check("KioskHealthReport", STATUS_REPORT)
+    assert (report.status.screen, report.status.tailscale) == ("dimmed", "joined")
+    assert (report.vitals.throttled, report.vitals.under_voltage) == (False, True)
+    assert [line.level for line in report.errors] == ["warn", "error"]
+    assert [line.at for line in report.errors] == sorted(line.at for line in report.errors)
+    # A kiosk from before them sends none of the three, and its report is taken all the same.
+    older = check("KioskHealthReport", fixtures.load("kiosk_health.json")["report"])
+    assert (older.status, older.vitals, older.errors) == (None, None, None)
+
+
+def test_a_kiosk_can_say_it_does_not_know() -> None:
+    # Nothing playing, no Sonos group and no problem; and a Pi whose readings all failed still reports.
+    quiet = {**STATUS_REPORT["status"], "active_device": None, "sonos_group": None, "problem": None}
+    unread = dict.fromkeys(STATUS_REPORT["vitals"])
+    report = check("KioskHealthReport", {**STATUS_REPORT, "status": quiet, "vitals": unread, "errors": []})
+    assert report.status.problem is None
+    assert report.vitals.cpu_temp_c is None
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param({"status": {**STATUS_REPORT["status"], "screen": "off"}}, id="unknown-screen"),
+        pytest.param({"status": {**STATUS_REPORT["status"], "tailscale": "Running"}}, id="unknown-tailscale"),
+        # What plays is nobody's business but the household's, so there is nowhere to put it.
+        pytest.param({"status": {**STATUS_REPORT["status"], "track": "A song"}}, id="a-track"),
+        pytest.param({"vitals": {**STATUS_REPORT["vitals"], "disk_free_mb": -1}}, id="negative-disk"),
+        pytest.param({"errors": STATUS_REPORT["errors"] * 51}, id="too-many-errors"),
+    ],
+)
+def test_a_health_report_the_contract_does_not_allow_is_refused(change: dict[str, Any]) -> None:
+    jsonschema = pytest.importorskip("jsonschema")
+    with pytest.raises(jsonschema.ValidationError):
+        check_schema("KioskHealthReport", {**STATUS_REPORT, **change})
+    with pytest.raises(ValidationError):
+        check_model("KioskHealthReport", {**STATUS_REPORT, **change})
+
+
+def test_device_status_is_the_hash_of_what_each_touchscreen_last_reported() -> None:
+    example = fixtures.load("device_status.json")
+    assert example["key"] == keys.DEVICE_STATUS
+    devices = check("DeviceStatuses", example["devices"])
+    for device_id in example["devices"]:
+        check_schema("DeviceId", device_id)
+    # The touchscreen's own report, as the broker keeps it: stamped and named, without the errors, which are logs.
+    reported = example["devices"][TOUCHSCREEN["device_id"]]
+    assert reported == {
+        "received_at": reported["received_at"],
+        "name": reported["name"],
+        **{part: STATUS_REPORT[part] for part in ("version", "status", "vitals")},
+    }
+    # One from before statuses is there too, with what it does say.
+    [older] = [device for device_id, device in devices.items() if device_id != TOUCHSCREEN["device_id"]]
+    assert (older.name, older.status, older.vitals) == (None, None, None)
+    # The nudge names the device whose field changed.
+    assert example["channel"] == keys.DEVICE_STATUS_CHANGED
+    assert check("DeviceId", example["message"]) in example["devices"]
+
+
 TOUCHSCREEN = fixtures.load("touchscreen.json")
 
 
