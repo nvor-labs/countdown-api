@@ -1,5 +1,5 @@
 {
-  "about": "A touchscreen kiosk's health report, POST /api/devices/health (`report`, the body): the version it runs, and the nightly update that rolled back and it hasn't reported yet, with the update's journal lines, oldest first. The kiosk's tests check what it sends against this, and the broker's tests what it takes and forwards. The store contract's canonical example (countdown-api's countdown_api/fixtures), which every consumer's tests read: change it there.",
+  "about": "A touchscreen kiosk's health report, POST /api/devices/health (each a body). `report`: the version it runs, and the nightly update that rolled back and it hasn't reported yet, with the update's journal lines, oldest first; it has no status, vitals or errors, as from a kiosk on a version from before them. `status_report`: an ordinary one with all three. The kiosk's tests check what it sends against these, and the broker's tests what it takes and forwards. The store contract's canonical example (countdown-api's countdown_api/fixtures), which every consumer's tests read: change it there.",
   "report": {
     "version": "2026.12.1",
     "update_failure": {
@@ -27,5 +27,43 @@
         }
       ]
     }
+  },
+  "status_report": {
+    "version": "2026.12.3",
+    "update_failure": null,
+    "status": {
+      "spotify_signed_in": true,
+      "player_ready": true,
+      "player_active": false,
+      "active_device": "Living Room",
+      "playing": true,
+      "sonos_group": "Living Room",
+      "screen": "dimmed",
+      "tailscale": "joined",
+      "problem": "Spotify isn't answering"
+    },
+    "vitals": {
+      "cpu_temp_c": 61.3,
+      "throttled": false,
+      "under_voltage": true,
+      "uptime_s": 432010,
+      "disk_free_mb": 20480,
+      "memory_available_mb": 5120,
+      "wifi_rssi_dbm": -58
+    },
+    "errors": [
+      {
+        "at": "2026-12-22T09:14:02Z",
+        "level": "warn",
+        "_msg": "app warn (sonos): the group's coordinator didn't answer",
+        "unit": "kiosk-server.service"
+      },
+      {
+        "at": "2026-12-22T09:14:31Z",
+        "level": "error",
+        "_msg": "app error (player): Spotify isn't answering",
+        "unit": "kiosk-server.service"
+      }
+    ]
   }
 }

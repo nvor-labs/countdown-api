@@ -57,7 +57,7 @@ export interface paths {
     put?: never;
     /**
      * A touchscreen's health report.
-     * @description What a touchscreen (a kiosk) sends on a timer, every 15 minutes or so (KioskHealthReport): the version it runs, and its last nightly update if that failed and it hasn't reported it yet, with the update's logs. The broker stamps the device's id on it and forwards it: each report as a ping to VictoriaMetrics (kiosk_up, so its last sample is when the kiosk was last seen), and a failed update's logs to VictoriaLogs. One it can't forward still answers 204. An e-paper screen reports with its poll instead (pollFrame), so is a 409.
+     * @description What a touchscreen (a kiosk) sends every 15 minutes or so, and soon after its status changes (KioskHealthReport): the version it runs, its status, its Pi's vitals, the errors it logged since the last report, and its last nightly update if that failed and it hasn't reported it yet, with the update's logs. The broker stamps the device's id on it, keeps the latest status and vitals, and forwards each report as a ping to VictoriaMetrics (kiosk_up, so its last sample is when the kiosk was last seen) with its numbers, and the errors and a failed update's logs to VictoriaLogs. One it can't keep or forward still answers 204. An e-paper screen reports with its poll instead (pollFrame), so is a 409.
      */
     post: operations["reportHealth"];
     delete?: never;
@@ -1396,12 +1396,60 @@ export interface components {
        */
       uptime_ms?: number;
     };
-    /** @description What POST /api/devices/health takes: the version a touchscreen kiosk runs, and its last nightly update if that failed and it hasn't reported it yet. The broker sets the device's id itself, from the secret. */
+    /** @description What POST /api/devices/health takes: the version a touchscreen kiosk runs, its last nightly update if that failed and it hasn't reported it yet, and how it is now. A kiosk on a version from before status, vitals and errors sends none of the three. The broker sets the device's id itself, from the secret. */
     KioskHealthReport: {
       /** @description The version running now. */
       version: string;
       /** @description The last nightly update, when it failed and the kiosk hasn't reported it yet; null otherwise. */
       update_failure: components["schemas"]["KioskUpdateFailure"] | null;
+      status?: components["schemas"]["KioskStatus"];
+      vitals?: components["schemas"]["KioskVitals"];
+      /** @description What the kiosk's app and services logged as a warning or worse since the last report the broker took, oldest first; at most this many, the newest. */
+      errors?: components["schemas"]["KioskLogLine"][];
+    };
+    /** @description What a touchscreen kiosk is doing now, as its debug console's status shows it. Never what plays: only whether something does. */
+    KioskStatus: {
+      /** @description Whether the person active on it is signed in to Spotify. */
+      spotify_signed_in: boolean;
+      /** @description Whether its own Spotify player is connected, so that it can be played on. */
+      player_ready: boolean;
+      /** @description Whether its own player is the one Spotify plays on. */
+      player_active: boolean;
+      /** @description The name of the device Spotify plays on (a speaker, a phone, the kiosk); null for none. */
+      active_device: string | null;
+      /** @description Whether something plays. */
+      playing: boolean;
+      /** @description The name of the Sonos group it follows; null while it follows none. */
+      sonos_group: string | null;
+      /**
+       * @description Its screen.
+       * @enum {string}
+       */
+      screen: "awake" | "dimmed" | "asleep";
+      /**
+       * @description Whether it is on the admin's tailnet: Tailscale isn't running (off), it hasn't joined (not-joined), it has and waits for the admin's approval (waiting), it is on it (joined), or it couldn't tell (unknown).
+       * @enum {string}
+       */
+      tailscale: "off" | "not-joined" | "waiting" | "joined" | "unknown";
+      /** @description What is wrong now, in the kiosk's own words; null when nothing is. */
+      problem: string | null;
+    };
+    /** @description A touchscreen kiosk's Raspberry Pi, as it was when it reported. Each is null when it couldn't be read, so one that fails never costs the rest. */
+    KioskVitals: {
+      /** @description The processor's temperature, in degrees Celsius. A Pi starts slowing itself down at 80. */
+      cpu_temp_c: number | null;
+      /** @description Whether the Pi is slowed down right now (bit 2 of `vcgencmd get_throttled`), not whether it has been since it started. */
+      throttled: boolean | null;
+      /** @description Whether its power supply gives too little right now (bit 0 of `vcgencmd get_throttled`), not whether it has since it started. */
+      under_voltage: boolean | null;
+      /** @description How long the Pi has been up, in seconds. */
+      uptime_s: number | null;
+      /** @description The space free on the disk the kiosk keeps its data on, in megabytes (1,000,000 bytes). */
+      disk_free_mb: number | null;
+      /** @description The memory a program could still take (Linux's MemAvailable), in megabytes (1,000,000 bytes). */
+      memory_available_mb: number | null;
+      /** @description The Wi-Fi's signal, in dBm (-50 is strong, -80 weak); null on a cable too. */
+      wifi_rssi_dbm: number | null;
     };
     /** @description A nightly update that failed, and what the kiosk logged while it ran. */
     KioskUpdateFailure: {
@@ -1420,7 +1468,7 @@ export interface components {
       /** @description The update's journal lines around the run, oldest first; at most this many, the newest. */
       logs: components["schemas"]["KioskLogLine"][];
     };
-    /** @description A line of the kiosk's journal, in a KioskUpdateFailure. The broker sets its service, host and device_id itself, and dates it at its `at`. */
+    /** @description A line of the kiosk's journal, in a KioskHealthReport's errors or a KioskUpdateFailure. The broker sets its service, host and device_id itself, and dates it at its `at`. */
     KioskLogLine: {
       /**
        * Format: date-time
@@ -1434,7 +1482,7 @@ export interface components {
       level: "debug" | "info" | "warn" | "error" | "fatal";
       /** @description The line itself. */
       _msg: string;
-      /** @description The systemd unit that logged it (kiosk-update.service). */
+      /** @description The systemd unit that logged it, a system one or a user's (kiosk-server.service). */
       unit?: string;
     };
     /** @description A device's secret (DeviceRegistration's), hashed: the hex SHA-256 of its UTF-8 bytes, in lower case. It's what the broker stores, and doesn't authenticate anything, so it can go in a URL where the secret can't. */
@@ -2875,6 +2923,8 @@ export type DeviceRegistered = components["schemas"]["DeviceRegistered"];
 export type FrameReport = components["schemas"]["FrameReport"];
 export type FrameLogEntry = components["schemas"]["FrameLogEntry"];
 export type KioskHealthReport = components["schemas"]["KioskHealthReport"];
+export type KioskStatus = components["schemas"]["KioskStatus"];
+export type KioskVitals = components["schemas"]["KioskVitals"];
 export type KioskUpdateFailure = components["schemas"]["KioskUpdateFailure"];
 export type KioskLogLine = components["schemas"]["KioskLogLine"];
 export type SecretHash = components["schemas"]["SecretHash"];
