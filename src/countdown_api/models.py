@@ -1565,93 +1565,6 @@ class DeviceRegistration(BaseModel):
     )
 
 
-class KioskStatus(BaseModel):
-    """What a touchscreen kiosk is doing now, as its debug console's status shows it.
-
-    Never what plays: only whether something does.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    spotify_signed_in: bool = Field(description="Whether the person active on it is signed in to Spotify.")
-    player_ready: bool = Field(description="Whether its own Spotify player is connected, so that it can be played on.")
-    player_active: bool = Field(description="Whether its own player is the one Spotify plays on.")
-    active_device: str | None = Field(
-        description="The name of the device Spotify plays on (a speaker, a phone, the kiosk); null for none.",
-    )
-    playing: bool = Field(description="Whether something plays.")
-    sonos_group: str | None = Field(description="The name of the Sonos group it follows; null while it follows none.")
-    screen: Literal["awake", "dimmed", "asleep"] = Field(description="Its screen.")
-    tailscale: Literal["off", "not-joined", "waiting", "joined", "unknown"] = Field(
-        description=(
-            "Whether it is on the admin's tailnet: Tailscale isn't running (off), it hasn't joined (not-joined), it "
-            "has and waits for the admin's approval (waiting), it is on it (joined), or it couldn't tell (unknown)."
-        ),
-    )
-    problem: str | None = Field(description="What is wrong now, in the kiosk's own words; null when nothing is.")
-
-
-class KioskVitals(BaseModel):
-    """A touchscreen kiosk's Raspberry Pi, as it was when it reported.
-
-    Each is null when it couldn't be read, so one that fails never costs the rest.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    cpu_temp_c: float | None = Field(
-        description="The processor's temperature, in degrees Celsius. A Pi starts slowing itself down at 80.",
-    )
-    throttled: bool | None = Field(
-        description=(
-            "Whether the Pi is slowed down right now (bit 2 of `vcgencmd get_throttled`), not whether it has been "
-            "since it started."
-        ),
-    )
-    under_voltage: bool | None = Field(
-        description=(
-            "Whether its power supply gives too little right now (bit 0 of `vcgencmd get_throttled`), not whether it "
-            "has since it started."
-        ),
-    )
-    uptime_s: Annotated[int, Field(ge=0)] | None = Field(description="How long the Pi has been up, in seconds.")
-    disk_free_mb: Annotated[int, Field(ge=0)] | None = Field(
-        description="The space free on the disk the kiosk keeps its data on, in megabytes (1,000,000 bytes).",
-    )
-    memory_available_mb: Annotated[int, Field(ge=0)] | None = Field(
-        description="The memory a program could still take (Linux's MemAvailable), in megabytes (1,000,000 bytes).",
-    )
-    wifi_rssi_dbm: int | None = Field(
-        description="The Wi-Fi's signal, in dBm (-50 is strong, -80 weak); null on a cable too.",
-    )
-
-
-class DeviceStatus(BaseModel):
-    """The ``DeviceStatus`` object.
-
-    A touchscreen's latest state, a field of v1:device-status: its last health report
-    (KioskHealthReport), as the broker keeps it. Its errors and a failed update aren't here: they are
-    logs.
-    """
-
-    received_at: datetime = Field(description="When the broker took the report, by its own clock, in UTC.")
-    name: Annotated[str, Field(min_length=1)] | None = Field(
-        description=(
-            "The name its owner gave it, or the one it registered with, as the broker had it when it took the report; "
-            "null when it has neither."
-        ),
-    )
-    version: Annotated[str, Field(min_length=1)] = Field(description="The version it runs.")
-    status: KioskStatus | None = Field(
-        description="What it is doing; null for a kiosk whose version doesn't report it.",
-    )
-    vitals: KioskVitals | None = Field(description="How its Pi is; null for a kiosk whose version doesn't report it.")
-
-
-DeviceStatuses = dict[str, DeviceStatus]
-"""v1:device-status, device id to the touchscreen's latest state."""
-
-
 EmptyRequest = dict[str, Any]
 """The body of a POST that says nothing (retrySetupWizard, setupSpotifySignIn, skipSetupLocation):
 `{}`. Sent all the same, as JSON, because the settings site takes a POST from its own pages only as
@@ -2097,6 +2010,32 @@ class KioskLogLine(BaseModel):
     )
 
 
+class KioskStatus(BaseModel):
+    """What a touchscreen kiosk is doing now, as its debug console's status shows it.
+
+    Never what plays: only whether something does.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    spotify_signed_in: bool = Field(description="Whether the person active on it is signed in to Spotify.")
+    player_ready: bool = Field(description="Whether its own Spotify player is connected, so that it can be played on.")
+    player_active: bool = Field(description="Whether its own player is the one Spotify plays on.")
+    active_device: str | None = Field(
+        description="The name of the device Spotify plays on (a speaker, a phone, the kiosk); null for none.",
+    )
+    playing: bool = Field(description="Whether something plays.")
+    sonos_group: str | None = Field(description="The name of the Sonos group it follows; null while it follows none.")
+    screen: Literal["awake", "dimmed", "asleep"] = Field(description="Its screen.")
+    tailscale: Literal["off", "not-joined", "waiting", "joined", "unknown"] = Field(
+        description=(
+            "Whether it is on the admin's tailnet: Tailscale isn't running (off), it hasn't joined (not-joined), it "
+            "has and waits for the admin's approval (waiting), it is on it (joined), or it couldn't tell (unknown)."
+        ),
+    )
+    problem: str | None = Field(description="What is wrong now, in the kiosk's own words; null when nothing is.")
+
+
 class KioskUpdateFailure(BaseModel):
     """A nightly update that failed, and what the kiosk logged while it ran."""
 
@@ -2114,6 +2053,41 @@ class KioskUpdateFailure(BaseModel):
     )
     logs: Annotated[list[KioskLogLine], Field(max_length=500)] = Field(
         description="The update's journal lines around the run, oldest first; at most this many, the newest.",
+    )
+
+
+class KioskVitals(BaseModel):
+    """A touchscreen kiosk's Raspberry Pi, as it was when it reported.
+
+    Each is null when it couldn't be read, so one that fails never costs the rest.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    cpu_temp_c: float | None = Field(
+        description="The processor's temperature, in degrees Celsius. A Pi starts slowing itself down at 80.",
+    )
+    throttled: bool | None = Field(
+        description=(
+            "Whether the Pi is slowed down right now (bit 2 of `vcgencmd get_throttled`), not whether it has been "
+            "since it started."
+        ),
+    )
+    under_voltage: bool | None = Field(
+        description=(
+            "Whether its power supply gives too little right now (bit 0 of `vcgencmd get_throttled`), not whether it "
+            "has since it started."
+        ),
+    )
+    uptime_s: Annotated[int, Field(ge=0)] | None = Field(description="How long the Pi has been up, in seconds.")
+    disk_free_mb: Annotated[int, Field(ge=0)] | None = Field(
+        description="The space free on the disk the kiosk keeps its data on, in megabytes (1,000,000 bytes).",
+    )
+    memory_available_mb: Annotated[int, Field(ge=0)] | None = Field(
+        description="The memory a program could still take (Linux's MemAvailable), in megabytes (1,000,000 bytes).",
+    )
+    wifi_rssi_dbm: int | None = Field(
+        description="The Wi-Fi's signal, in dBm (-50 is strong, -80 weak); null on a cable too.",
     )
 
 

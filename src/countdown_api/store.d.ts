@@ -57,7 +57,7 @@ export interface paths {
     put?: never;
     /**
      * A touchscreen's health report.
-     * @description What a touchscreen (a kiosk) sends every 15 minutes or so, and soon after its status changes (KioskHealthReport): the version it runs, its status, its Pi's vitals, the errors it logged since the last report, and its last nightly update if that failed and it hasn't reported it yet, with the update's logs. The broker stamps the device's id on it, keeps the latest status and vitals in the store (v1:device-status) and forwards the rest: each report as a ping to VictoriaMetrics (kiosk_up, so its last sample is when the kiosk was last seen) with its numbers, and the errors and a failed update's logs to VictoriaLogs. One it can't keep or forward still answers 204. An e-paper screen reports with its poll instead (pollFrame), so is a 409.
+     * @description What a touchscreen (a kiosk) sends every 15 minutes or so, and soon after its status changes (KioskHealthReport): the version it runs, its status, its Pi's vitals, the errors it logged since the last report, and its last nightly update if that failed and it hasn't reported it yet, with the update's logs. The broker stamps the device's id on it, keeps the latest status and vitals, and forwards each report as a ping to VictoriaMetrics (kiosk_up, so its last sample is when the kiosk was last seen) with its numbers, and the errors and a failed update's logs to VictoriaLogs. One it can't keep or forward still answers 204. An e-paper screen reports with its poll instead (pollFrame), so is a 409.
      */
     post: operations["reportHealth"];
     delete?: never;
@@ -1450,26 +1450,6 @@ export interface components {
       memory_available_mb: number | null;
       /** @description The Wi-Fi's signal, in dBm (-50 is strong, -80 weak); null on a cable too. */
       wifi_rssi_dbm: number | null;
-    };
-    /** @description A touchscreen's latest state, a field of v1:device-status: its last health report (KioskHealthReport), as the broker keeps it. Its errors and a failed update aren't here: they are logs. */
-    DeviceStatus: {
-      /**
-       * Format: date-time
-       * @description When the broker took the report, by its own clock, in UTC.
-       */
-      received_at: string;
-      /** @description The name its owner gave it, or the one it registered with, as the broker had it when it took the report; null when it has neither. */
-      name: string | null;
-      /** @description The version it runs. */
-      version: string;
-      /** @description What it is doing; null for a kiosk whose version doesn't report it. */
-      status: components["schemas"]["KioskStatus"] | null;
-      /** @description How its Pi is; null for a kiosk whose version doesn't report it. */
-      vitals: components["schemas"]["KioskVitals"] | null;
-    };
-    /** @description v1:device-status, device id to the touchscreen's latest state. */
-    DeviceStatuses: {
-      [key: string]: components["schemas"]["DeviceStatus"];
     };
     /** @description A nightly update that failed, and what the kiosk logged while it ran. */
     KioskUpdateFailure: {
@@ -2945,8 +2925,6 @@ export type FrameLogEntry = components["schemas"]["FrameLogEntry"];
 export type KioskHealthReport = components["schemas"]["KioskHealthReport"];
 export type KioskStatus = components["schemas"]["KioskStatus"];
 export type KioskVitals = components["schemas"]["KioskVitals"];
-export type DeviceStatus = components["schemas"]["DeviceStatus"];
-export type DeviceStatuses = components["schemas"]["DeviceStatuses"];
 export type KioskUpdateFailure = components["schemas"]["KioskUpdateFailure"];
 export type KioskLogLine = components["schemas"]["KioskLogLine"];
 export type SecretHash = components["schemas"]["SecretHash"];

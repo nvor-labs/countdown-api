@@ -308,27 +308,6 @@ def test_a_health_report_the_contract_does_not_allow_is_refused(change: dict[str
         check_model("KioskHealthReport", {**STATUS_REPORT, **change})
 
 
-def test_device_status_is_the_hash_of_what_each_touchscreen_last_reported() -> None:
-    example = fixtures.load("device_status.json")
-    assert example["key"] == keys.DEVICE_STATUS
-    devices = check("DeviceStatuses", example["devices"])
-    for device_id in example["devices"]:
-        check_schema("DeviceId", device_id)
-    # The touchscreen's own report, as the broker keeps it: stamped and named, without the errors, which are logs.
-    reported = example["devices"][TOUCHSCREEN["device_id"]]
-    assert reported == {
-        "received_at": reported["received_at"],
-        "name": reported["name"],
-        **{part: STATUS_REPORT[part] for part in ("version", "status", "vitals")},
-    }
-    # One from before statuses is there too, with what it does say.
-    [older] = [device for device_id, device in devices.items() if device_id != TOUCHSCREEN["device_id"]]
-    assert (older.name, older.status, older.vitals) == (None, None, None)
-    # The nudge names the device whose field changed.
-    assert example["channel"] == keys.DEVICE_STATUS_CHANGED
-    assert check("DeviceId", example["message"]) in example["devices"]
-
-
 TOUCHSCREEN = fixtures.load("touchscreen.json")
 
 

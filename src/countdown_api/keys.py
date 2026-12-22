@@ -159,27 +159,6 @@ PAIRING_TTL_S = 600
 RENDER_SCREENS = "v1:render:screens"
 
 
-# `v1:device-status`: Every touchscreen's latest state: device id to its DeviceStatus, as JSON, each report over the
-# last, with no history. One hash rather than a key each, so its reader needs no SCAN, which Redis lets a user run over
-# every key's name or none. No TTL: a touchscreen that stops reporting stays, with when it last did (received_at). Redis
-# keeps nothing on disk, so after a restart a touchscreen is missing until its next report.
-# A Redis hash of models.DeviceStatuses (json), with no TTL.
-# Written by the broker, one field at a time: HSET with each health report a paired touchscreen sends (reportHealth),
-# HDEL when it is unpaired, handed on or gone. Read by Devi (nvor-labs/devi), the admin's app, as a Redis user of its
-# own that can only read this hash and subscribe to device_status_changed. Owned by countdown-server.
-# Example: countdown_api.fixtures, device_status.json.
-DEVICE_STATUS = "v1:device-status"
-
-
-# `v1:device-status:changed`: A pub/sub channel, not a key; the message is the id of the device whose field changed. A
-# reader that wasn't subscribed has missed it, so on every connection it subscribes first and then reads the whole hash.
-# A pub/sub channel of models.DeviceId (text).
-# Written by the broker, after each write to device_status, a deleted field's too. Read by Devi, which then reads that
-# device's field; one that isn't there any more is a touchscreen to drop. Owned by countdown-server.
-# Example: countdown_api.fixtures, device_status.json.
-DEVICE_STATUS_CHANGED = "v1:device-status:changed"
-
-
 # `v1:render:jobs`: The render pool's job queue, of device ids; a screen is in it at most once (render_queued).
 # A Redis list of models.RenderJobs (text), with no TTL.
 # Written by the enqueue script, run by the broker and the render pool alike. Read by the render workers, with BRPOP.
@@ -906,8 +885,6 @@ OWNERS: dict[str, tuple[str, ...]] = {
     "config": (OWNER_COUNTDOWN_SERVER,),
     "pairing": (OWNER_COUNTDOWN_SERVER,),
     "render_screens": (OWNER_COUNTDOWN_SERVER,),
-    "device_status": (OWNER_COUNTDOWN_SERVER,),
-    "device_status_changed": (OWNER_COUNTDOWN_SERVER,),
     "render_jobs": (OWNER_COUNTDOWN_SERVER, OWNER_COUNTDOWN),
     "render_queued": (OWNER_COUNTDOWN_SERVER, OWNER_COUNTDOWN),
     "frame": (OWNER_COUNTDOWN,),

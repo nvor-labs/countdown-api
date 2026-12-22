@@ -1677,27 +1677,6 @@ type DeviceRegistration struct {
 // DeviceRegistrationFormat The format an e-paper screen takes its frame in, as its config's format.
 type DeviceRegistrationFormat string
 
-// DeviceStatus A touchscreen's latest state, a field of v1:device-status: its last health report (KioskHealthReport), as the broker keeps it. Its errors and a failed update aren't here: they are logs.
-type DeviceStatus struct {
-	// Name The name its owner gave it, or the one it registered with, as the broker had it when it took the report; null when it has neither.
-	Name *string `json:"name"`
-
-	// ReceivedAt When the broker took the report, by its own clock, in UTC.
-	ReceivedAt time.Time `json:"received_at"`
-
-	// Status What it is doing; null for a kiosk whose version doesn't report it.
-	Status *KioskStatus `json:"status"`
-
-	// Version The version it runs.
-	Version string `json:"version"`
-
-	// Vitals How its Pi is; null for a kiosk whose version doesn't report it.
-	Vitals *KioskVitals `json:"vitals"`
-}
-
-// DeviceStatuses v1:device-status, device id to the touchscreen's latest state.
-type DeviceStatuses map[string]DeviceStatus
-
 // DeviceType What kind of device: an e-paper screen (countdown-esp32), which shows the frames the render pool draws, or a touchscreen, which draws itself from its config.
 type DeviceType string
 

@@ -88,28 +88,6 @@
       "examples": ["render_screens.json"],
       "description": "The screens the render pool draws: device id to slug, the slug naming the screen in the pool's metrics (their `device` label)."
     },
-    "device_status": {
-      "pattern": "v1:device-status",
-      "redis": "hash",
-      "value": "DeviceStatuses",
-      "encoding": "json",
-      "owner": "countdown-server",
-      "written_by": "the broker, one field at a time: HSET with each health report a paired touchscreen sends (reportHealth), HDEL when it is unpaired, handed on or gone",
-      "read_by": "Devi (nvor-labs/devi), the admin's app, as a Redis user of its own that can only read this hash and subscribe to device_status_changed",
-      "examples": ["device_status.json"],
-      "description": "Every touchscreen's latest state: device id to its DeviceStatus, as JSON, each report over the last, with no history. One hash rather than a key each, so its reader needs no SCAN, which Redis lets a user run over every key's name or none. No TTL: a touchscreen that stops reporting stays, with when it last did (received_at). Redis keeps nothing on disk, so after a restart a touchscreen is missing until its next report."
-    },
-    "device_status_changed": {
-      "pattern": "v1:device-status:changed",
-      "redis": "channel",
-      "value": "DeviceId",
-      "encoding": "text",
-      "owner": "countdown-server",
-      "written_by": "the broker, after each write to device_status, a deleted field's too",
-      "read_by": "Devi, which then reads that device's field; one that isn't there any more is a touchscreen to drop",
-      "examples": ["device_status.json"],
-      "description": "A pub/sub channel, not a key; the message is the id of the device whose field changed. A reader that wasn't subscribed has missed it, so on every connection it subscribes first and then reads the whole hash."
-    },
     "render_jobs": {
       "pattern": "v1:render:jobs",
       "redis": "list",
@@ -730,7 +708,7 @@
       "post": {
         "operationId": "reportHealth",
         "summary": "A touchscreen's health report.",
-        "description": "What a touchscreen (a kiosk) sends every 15 minutes or so, and soon after its status changes (KioskHealthReport): the version it runs, its status, its Pi's vitals, the errors it logged since the last report, and its last nightly update if that failed and it hasn't reported it yet, with the update's logs. The broker stamps the device's id on it, keeps the latest status and vitals in the store (v1:device-status) and forwards the rest: each report as a ping to VictoriaMetrics (kiosk_up, so its last sample is when the kiosk was last seen) with its numbers, and the errors and a failed update's logs to VictoriaLogs. One it can't keep or forward still answers 204. An e-paper screen reports with its poll instead (pollFrame), so is a 409.",
+        "description": "What a touchscreen (a kiosk) sends every 15 minutes or so, and soon after its status changes (KioskHealthReport): the version it runs, its status, its Pi's vitals, the errors it logged since the last report, and its last nightly update if that failed and it hasn't reported it yet, with the update's logs. The broker stamps the device's id on it, keeps the latest status and vitals, and forwards each report as a ping to VictoriaMetrics (kiosk_up, so its last sample is when the kiosk was last seen) with its numbers, and the errors and a failed update's logs to VictoriaLogs. One it can't keep or forward still answers 204. An e-paper screen reports with its poll instead (pollFrame), so is a 409.",
         "security": [
           {
             "deviceSecret": []
@@ -5073,67 +5051,6 @@
         "memory_available_mb",
         "wifi_rssi_dbm"
       ]
-    },
-    "DeviceStatus": {
-      "description": "A touchscreen's latest state, a field of v1:device-status: its last health report (KioskHealthReport), as the broker keeps it. Its errors and a failed update aren't here: they are logs.",
-      "type": "object",
-      "properties": {
-        "received_at": {
-          "type": "string",
-          "format": "date-time",
-          "description": "When the broker took the report, by its own clock, in UTC."
-        },
-        "name": {
-          "anyOf": [
-            {
-              "type": "string",
-              "minLength": 1
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The name its owner gave it, or the one it registered with, as the broker had it when it took the report; null when it has neither."
-        },
-        "version": {
-          "type": "string",
-          "minLength": 1,
-          "description": "The version it runs."
-        },
-        "status": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/KioskStatus"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "What it is doing; null for a kiosk whose version doesn't report it."
-        },
-        "vitals": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/KioskVitals"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "How its Pi is; null for a kiosk whose version doesn't report it."
-        }
-      },
-      "required": ["received_at", "name", "version", "status", "vitals"]
-    },
-    "DeviceStatuses": {
-      "type": "object",
-      "propertyNames": {
-        "$ref": "#/$defs/DeviceId"
-      },
-      "additionalProperties": {
-        "$ref": "#/$defs/DeviceStatus"
-      },
-      "description": "v1:device-status, device id to the touchscreen's latest state."
     },
     "KioskUpdateFailure": {
       "description": "A nightly update that failed, and what the kiosk logged while it ran.",
