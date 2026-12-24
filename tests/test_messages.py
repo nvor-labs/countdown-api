@@ -64,6 +64,17 @@ def test_a_message_is_described_and_asks_the_same_of_its_caller_in_every_languag
             assert keys == {"one", "other"}
 
 
+def test_each_countrys_words_for_a_kind_of_waste_take_what_norways_do() -> None:
+    norway = shape(Parser().parse(MESSAGES["notice.bins.fraction"]["en"]))
+    assert set(norway) == {"fraction"}
+    countries = sorted(message_id for message_id in MESSAGES if message_id.startswith("notice.bins.fraction_"))
+    assert countries == ["notice.bins.fraction_gb", "notice.bins.fraction_us"]
+    for message_id in countries:
+        for language in messages.LANGUAGES:
+            # One select on the same keys and nothing nested, so a reader can swap one message for another.
+            assert shape(Parser().parse(MESSAGES[message_id][language])) == norway
+
+
 def test_a_string_has_no_formatting_only_some_formatters_do() -> None:
     for message in MESSAGES.values():
         for language in messages.LANGUAGES:

@@ -48,9 +48,10 @@ const (
 	// of `weather`'s: the places the background provider makes pictures for. An e-paper screen draws no background, so
 	// its place isn't here. Each member has a v1:background-place:<key> beside it, written in the same transaction.
 	SourceBackground Source = "background"
-	// SourceAddress is address: The notice board's household address, for a Norwegian board with one set
-	// (NoticeBoardAddress), as "<street>|<house_number>|<postcode>|<city>" ("Thorvald Meyers gate|10|0555|Oslo"): what
-	// the bins provider asks Binable for its collection days. Never logged.
+	// SourceAddress is address: The notice board's household address, for a board with a postcode, in any country, and
+	// an address set (NoticeBoardAddress), as "<street>|<house_number>|<postcode>|<city>" ("Thorvald Meyers
+	// gate|10|0555|Oslo", "Broadway|1475|10036|New York"): what the bins provider asks Binable for its collection
+	// days, in the country its postcode tells (v1:bins says which). Never logged.
 	SourceAddress Source = "address"
 	// SourceNrk is nrk: Touchscreen device ids with podcasts on (TouchscreenPodcasts) whose owner's account has NRK
 	// linked.
@@ -821,10 +822,12 @@ const MtaAlertsTTL = 600 * time.Second
 
 // Bins returns the key v1:bins:{address}.
 //
-// When a household's bins are next emptied, as Binable (https://binable.app) has its municipality's collection
-// calendar: the days ahead, about three months of them, for each kind of waste collected there. An address Binable has
-// no calendar for is written too, as not found, so a board shows no bin notice rather than wait. The address is hashed
-// so that no key names a home.
+// When a household's bins are next emptied, as Binable (https://binable.app) has its collection calendar, in any
+// country (a Norwegian municipality's, a UK council's, New York's Department of Sanitation's): the days ahead, about
+// three months of them for a Norwegian address, for each kind of waste collected there. The provider asks Binable with
+// the country the address's postcode tells: four digits is Norway (NO), five digits is the US (US), anything else is
+// the UK (GB). An address Binable has no calendar for is written too, as not found, so a board shows no bin notice
+// rather than wait. The address is hashed so that no key names a home.
 //
 // A Redis string of countdownapi.StoredBinCollections (json), with a TTL of 129600 s: renewed every 12 hours, while the
 // address is in v1:sub:address.

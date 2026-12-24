@@ -1,5 +1,5 @@
 {
-  "about": "Two households' bin collection days as countdown's bins provider stores them under v1:bins:<SHA1 of the address>: Binable's answer for Thorvald Meyers gate 10, 0555 Oslo (Oslo kommune empties residual waste on Mondays and paper on Thursdays and Fridays; Binable's other kinds of waste had no days and are left out), and pairing_key.json's board's, Dronning Eufemias gate 1, 0150 Oslo, which Binable has no calendar for (\"Provider found, but no result\"), stored as not found. countdown's tests/fixtures/bins.json.",
+  "about": "Three addresses' bin collection days as countdown's bins provider stores them under v1:bins:<SHA1 of the address>: Binable's answer for Thorvald Meyers gate 10, 0555 Oslo (Oslo kommune empties residual waste on Mondays and paper on Thursdays and Fridays; Binable's other kinds of waste had no days and are left out), pairing_key.json's board's, Dronning Eufemias gate 1, 0150 Oslo, which Binable has no calendar for (\"Provider found, but no result\"), stored as not found, and one outside Norway, in the same shape: 1475 Broadway, New York 10036 (One Times Square, where no one lives), which the provider asks Binable for in the US, as its postcode is five digits. There the NYC Department of Sanitation collects trash (residualWaste) on Mondays, Wednesdays and Fridays, and recycling (paper, reusableMaterials) and compost (bio, hedgeTreeTrimming) on Wednesdays. countdown's tests/fixtures/bins.json.",
   "ttl_s": 129600,
   "addresses": [
     {
@@ -28,6 +28,46 @@
         "fetched_at": "2026-11-22T12:00:00Z",
         "found": false,
         "collections": []
+      }
+    },
+    {
+      "address": "Broadway|1475|10036|New York",
+      "key": "v1:bins:124fbeccdb8ea914c8f27fa22e5734bab20df428",
+      "value": {
+        "fetched_at": "2026-12-01T12:00:00Z",
+        "found": true,
+        "provider": "NYC Department of Sanitation",
+        "collections": [
+          {
+            "fraction": "paper",
+            "dates": ["2026-12-02", "2026-12-09", "2026-12-16"]
+          },
+          {
+            "fraction": "bio",
+            "dates": ["2026-12-02", "2026-12-09", "2026-12-16"]
+          },
+          {
+            "fraction": "residualWaste",
+            "dates": [
+              "2026-12-02",
+              "2026-12-04",
+              "2026-12-07",
+              "2026-12-09",
+              "2026-12-11",
+              "2026-12-14",
+              "2026-12-16",
+              "2026-12-18"
+            ]
+          },
+          {
+            "fraction": "reusableMaterials",
+            "dates": ["2026-12-02", "2026-12-09", "2026-12-16"]
+          },
+          {
+            "fraction": "hedgeTreeTrimming",
+            "dates": ["2026-12-02", "2026-12-09", "2026-12-16"]
+          }
+        ]
       }
     }
   ]

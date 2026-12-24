@@ -1035,6 +1035,16 @@ def test_bins_are_each_addresss_collection_days_or_that_binable_has_none() -> No
     assert set(fixtures.load("subscriptions.json")["sets"][keys.subscription(keys.ADDRESS)]) <= set(found)
     oslo = found["Thorvald Meyers gate|10|0555|Oslo"]
     assert [collection.fraction for collection in oslo.collections] == ["paper", "residualWaste"]
+    # An address outside Norway, in the same shape: trash three weekdays a week, the rest on one of them.
+    new_york = found["Broadway|1475|10036|New York"]
+    assert new_york.provider == "NYC Department of Sanitation"
+    days = {collection.fraction: collection.dates for collection in new_york.collections}
+    assert list(days) == ["paper", "bio", "residualWaste", "reusableMaterials", "hedgeTreeTrimming"]
+    trash = days.pop("residualWaste")
+    assert len({day.weekday() for day in trash}) == 3
+    for dates in days.values():
+        assert len({day.weekday() for day in dates}) == 1
+        assert set(dates) < set(trash)
 
 
 def test_metalerts_are_mets_answers_for_all_of_norway_in_both_languages() -> None:
@@ -1291,7 +1301,7 @@ def test_get_notices_for_a_us_zip_code_has_nws_alerts_and_the_mta_alerts_about_i
     assert (notices.postcode, notices.country) == (NEW_YORK["postcode"], "US")
     assert NEW_YORK["location"] == keys.location(notices.postcode)
     assert (notices.tfl_roads, notices.met_office, notices.bank_holidays, notices.floods) == (None, None, None, None)
-    assert (notices.metalerts, notices.bins, notices.tfl_network) == (None, None, None)
+    assert (notices.metalerts, notices.tfl_network) == (None, None)
     nws = {entry["postcode"]: entry["value"] for entry in fixtures.load("nws.json")["places"]}
     assert NEW_YORK["notices"]["nws"] == nws[notices.postcode]
     # The alerts naming one of its stations (a platform's id is its station's and N or S), or a line stopping there.
@@ -1306,6 +1316,21 @@ def test_get_notices_for_a_us_zip_code_has_nws_alerts_and_the_mta_alerts_about_i
     ]
     assert NEW_YORK["notices"]["mta_alerts"] == {**stored, "alerts": about}
     assert 0 < len(about) < len(stored["alerts"])
+
+
+def test_get_notices_outside_norway_has_its_addresss_bin_collection_days() -> None:
+    notices = check("DeviceNotices", NEW_YORK["notices"])
+    # Its board's address, in the board's own postcode, as its config and its v1:sub:address member have it.
+    board = {"postcode": notices.postcode, "country": notices.country, "address": NEW_YORK["address"]}
+    address = check("NoticeBoard", board).address
+    member = f"{address.street}|{address.house_number}|{notices.postcode}|{address.city}"
+    stored_bins = {entry["key"]: entry["value"] for entry in fixtures.load("bins.json")["addresses"]}
+    assert NEW_YORK["notices"]["bins"] == stored_bins[keys.bins(member)]
+    assert notices.bins is not None
+    assert notices.bins.found
+    # A server that only takes a Norwegian address has no address for the board, and no bins.
+    assert check("NoticeBoard", {**board, "address": None}).address is None
+    assert check("DeviceNotices", {**NEW_YORK["notices"], "bins": None}).bins is None
 
 
 def test_get_notices_mta_network_is_the_alerts_in_force_naming_a_line() -> None:

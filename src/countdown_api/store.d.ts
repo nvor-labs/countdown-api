@@ -483,7 +483,7 @@ export interface paths {
     };
     /**
      * The device's notices.
-     * @description What the store has for the device's notice board: the status of the lines at its TfL stops and the disruptions there, TfL's road disruptions, the Met Office's and the Environment Agency's warnings near a UK postcode, MET Norway's warnings covering a Norwegian one, the US National Weather Service's alerts at a US ZIP code, the MTA's subway service alerts about its MTA stations and their lines, the UK's bank holidays and, with parcels switched on, its owner's parcels. Each as its provider stored it (DeviceNotices), not worded or judged as notices, but for MET Norway's and the MTA's, narrowed to those about the device's place or stations.
+     * @description What the store has for the device's notice board: the status of the lines at its TfL stops and the disruptions there, TfL's road disruptions, the Met Office's and the Environment Agency's warnings near a UK postcode, MET Norway's warnings covering a Norwegian one, the US National Weather Service's alerts at a US ZIP code, the MTA's subway service alerts about its MTA stations and their lines, the UK's bank holidays, its household's bin collection days with an address set, in any country, and, with parcels switched on, its owner's parcels. Each as its provider stored it (DeviceNotices), not worded or judged as notices, but for MET Norway's and the MTA's, narrowed to those about the device's place or stations.
      */
     get: operations["getNotices"];
     put?: never;
@@ -1884,18 +1884,18 @@ export interface components {
       /** @description The postcode's country (ISO 3166-1 alpha-2), which decides the local notices, or null with none. */
       country: ("GB" | "NO" | "US") | null;
       /**
-       * @description The household's address, for its bin collection days: only for a Norwegian postcode, and null with none set (or from a broker that predates it).
+       * @description The household's address, for its bin collection days: for a postcode in any country, and null with none set (or from a broker that predates it, or outside Norway from one that takes only a Norwegian address).
        * @default null
        */
       address: components["schemas"]["NoticeBoardAddress"] | null;
     };
-    /** @description A Norwegian household's address, in the postcode of its notice board, spelled as Kartverket's address register has it (the broker checks it there when it's saved). Its v1:sub:address member is "<street>|<house_number>|<postcode>|<city>", the postcode being its notice board's. */
+    /** @description A household's address, in the postcode of its notice board, in any country. In Norway it is spelled as Kartverket's address register has it, and the broker checks it there when it's saved. Elsewhere it is as the owner gave it, and the broker asks Binable when it's saved, saving it only if Binable has a collection calendar for it. Its v1:sub:address member is "<street>|<house_number>|<postcode>|<city>", the postcode being its notice board's. */
     NoticeBoardAddress: {
-      /** @description The street's name, Kartverket's adressenavn ("Thorvald Meyers gate"). */
+      /** @description The street's name: in Norway Kartverket's adressenavn ("Thorvald Meyers gate"), elsewhere as the owner gave it ("Broadway"). */
       street: string;
       /** @description The house number with its letter, if any ("10", "12B"). */
       house_number: string;
-      /** @description The postal town, Kartverket's poststed, in title case ("Oslo"). */
+      /** @description The postal town: in Norway Kartverket's poststed, in title case ("Oslo"), elsewhere as the owner gave it ("New York"). */
       city: string;
     };
     /** @description The Spotify area. */
@@ -2442,14 +2442,14 @@ export interface components {
       /** @description The flood area it's for (the area's notation, "062FWF46Southwrk"). */
       floodAreaID: string;
     };
-    /** @description The value of v1:bins:<SHA1 of the address>: a household's bin collection days as Binable had them at fetched_at, or that Binable has none for it. `found` and `collections` go together: an address not found has no collections. */
+    /** @description The value of v1:bins:<SHA1 of the address>: a household's bin collection days as Binable had them at fetched_at, or that Binable has none for it, in the same shape in every country. `found` and `collections` go together: an address not found has no collections. */
     StoredBinCollections: {
       /** Format: date-time */
       fetched_at: string;
       /** @description False when Binable knows no collection calendar for the address. */
       found: boolean;
       /**
-       * @description Who empties the bins, as Binable names them (Oslo kommune's waste agency).
+       * @description Who empties the bins, as Binable names them (Oslo kommune's waste agency, "NYC Department of Sanitation", "London Borough of Southwark").
        * @default null
        */
       provider: string | null;
@@ -2458,7 +2458,7 @@ export interface components {
     };
     /** @description One kind of waste's collection days. */
     BinCollection: {
-      /** @description Binable's key for the kind of waste: paper, bio, residualWaste, residualWasteLessFrequent, residualWasteContainer, residualWasteContainerLessFrequent, reusableMaterials, glassContainer, collectionStation, christmasTree, toxic, diaper, hedgeTreeTrimming or fleaMarket; a reader shows one it doesn't know by notice.bins.fraction's other. */
+      /** @description Binable's key for the kind of waste, the same in every country: paper, bio, residualWaste, residualWasteLessFrequent, residualWasteContainer, residualWasteContainerLessFrequent, reusableMaterials, glassContainer, collectionStation, christmasTree, toxic, diaper, hedgeTreeTrimming or fleaMarket. A reader words it for its board's country (notice.bins.fraction_gb on a UK board, notice.bins.fraction_us on a US one, notice.bins.fraction on any other), and shows one it doesn't know by that message's other. */
       fraction: string;
       /** @description The collection days ahead, earliest first, as local dates. */
       dates: string[];
@@ -2666,7 +2666,7 @@ export interface components {
        */
       metalerts: components["schemas"]["StoredMetAlerts"] | null;
       /**
-       * @description The household's bin collection days, for a device with a Norwegian postcode and an address set (notice_board.address): what the bins provider stored for it (v1:bins:<SHA1 of its v1:sub:address member>), as it came. The device shows the next collection day, and what's emptied then, in the week before it, as the e-paper notice board does (notice.bins.*). Null for any other device, or with none stored; an address Binable has no calendar for has found false and no collections. Null from a server that predates it, too.
+       * @description The household's bin collection days, for a device with a postcode, in any country, and an address set (notice_board.address): what the bins provider stored for it (v1:bins:<SHA1 of its v1:sub:address member>), as it came. The device shows the next collection day, and what's emptied then, as the e-paper notice board does (notice.bins.*): in the week before it on a Norwegian board, and from the day before it on any other. Null for any other device, or with none stored; an address Binable has no calendar for has found false and no collections. Null from a server that predates it, too, and outside Norway from one that takes only a Norwegian address.
        * @default null
        */
       bins: components["schemas"]["StoredBinCollections"] | null;
