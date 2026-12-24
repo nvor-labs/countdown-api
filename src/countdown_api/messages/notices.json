@@ -150,9 +150,9 @@
     "nb": "I morgen"
   },
   "notice.bins.title": {
-    "description": "The title of the notice for a household's next bin collection, for a board with an address set, in any country. Its summary is notice.bins.summary's.",
-    "en": "Bin collection",
-    "nb": "Avfallstømming"
+    "description": "The title of the notice for a household's next bin collection, for a board with an address set, in any country. `day` is `today` or `tomorrow` when the next collection is then: the day is then in the title, and the line under it is only the kinds of waste emptied that day, each in the words of its board's country and joined with commas as notice.bins.summary's `fractions` are (\"Recycling, Compost, Trash\"), with no message of its own. Any later day (only a Norwegian board shows one, up to a week ahead) is `other`: the title is the plain one and the line under it is notice.bins.summary's, which starts with the date, because a date after the title would itself be cut off.",
+    "en": "{day, select, today {Bin collection today} tomorrow {Bin collection tomorrow} other {Bin collection}}",
+    "nb": "{day, select, today {Avfallstømming i dag} tomorrow {Avfallstømming i morgen} other {Avfallstømming}}"
   },
   "notice.bins.tag": {
     "description": "The tag in front of the next bin collection's notice where a notice is one line (an e-paper screen). Its text is notice.bins.text's.",
@@ -160,12 +160,12 @@
     "nb": "Avfall"
   },
   "notice.bins.summary": {
-    "description": "The next bin collection under its title: `when` is notice.day.today's, notice.day.tomorrow's or its date, `fractions` the kinds of waste emptied that day, each in the words of its board's country (notice.bins.fraction_gb's on a UK board, notice.bins.fraction_us's on a US one, notice.bins.fraction's on any other), a word several kinds share said once, joined with commas (\"Thu 26 Nov – Paper, Residual waste\").",
+    "description": "The line under notice.bins.title for a next bin collection on a later day than tomorrow (today and tomorrow are in the title, over the kinds of waste alone): `when` is its date, already formatted, `fractions` the kinds of waste emptied that day, each in the words of its board's country (notice.bins.fraction_gb's on a UK board, notice.bins.fraction_us's on a US one, notice.bins.fraction's on any other), a word several kinds share said once, joined with commas (\"Thu 26 Nov – Paper, Residual waste\").",
     "en": "{when} – {fractions}",
     "nb": "{when} – {fractions}"
   },
   "notice.bins.text": {
-    "description": "The next bin collection in one line, after notice.bins.tag: `when` and `fractions` as notice.bins.summary's (\"Tomorrow: Paper, Residual waste\").",
+    "description": "The next bin collection in one line, after notice.bins.tag: `when` is notice.day.today's, notice.day.tomorrow's or its date, `fractions` as notice.bins.summary's (\"Tomorrow: Paper, Residual waste\").",
     "en": "{when}: {fractions}",
     "nb": "{when}: {fractions}"
   },
