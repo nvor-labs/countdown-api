@@ -54,7 +54,7 @@ call for the devices to fetch for and their tokens, which no device calls.
 | `v1:notices:metalerts` | string, JSON | `StoredMetAlerts` | 1,800 s | countdown's MetAlerts provider | the notice board, the broker's `getNotices` |
 | `v1:notices:nws:<place>` | string, JSON | `StoredNwsAlerts` | 1,800 s | countdown's NWS provider | the notice board, the broker's `getNotices` |
 | `v1:notices:mta-alerts` | string, JSON | `StoredMtaAlerts` | 600 s | countdown's MTA alerts provider | the notice board, the broker's `getNotices` |
-| `v1:bins:<sha1 of the address>` | string, JSON | `StoredBinCollections` | 129,600 s | countdown's bins provider | the notice board, the broker's `getNotices` |
+| `v1:bins:<sha1 of the address>` | string, JSON | `StoredBinCollections` | 129,600 s | countdown's bins provider, for a household's address in any country | the notice board, the broker's `getNotices` |
 | `v1:bikes:<position>` | string, JSON | `StoredBikes` | 180 s | countdown's bike-share provider | the bikes card and Bikes tab, through the broker's `getBikes` |
 
 Each key's `owner` in `store.yaml` is the repository that writes it, for a check rather than a reader: `countdown-server`
@@ -110,7 +110,7 @@ its SHA1 (what `EVALSHA` calls it by) is the same everywhere.
 | `GET /api/devices/arrivals` | | `DeviceArrivals` | the departures from each of the device's stops, in its order, as the store has them (`v1:departures:<stop id>`) |
 | `GET /api/devices/bikes` | | `DeviceBikes` | the shared bikes and scooters within 1,000 m of the touchscreen's bike-share position (its config's `bikes`), as the store has them (`v1:bikes:<position>`): docking stations and dockless vehicles from any GBFS system, nearest first; null with bike share off or no position set |
 | `GET /api/devices/bikes/map` | `Range` | a PMTiles archive (`BikesMap`), 200 whole or 206 for the range; 404 with none cut | the map round the touchscreen's bike-share position, Protomaps' basemap about 1.5 km each way at zoom 12 to 16, which the broker cuts when the position is new and monthly; read in byte ranges by the Bikes tab's PMTiles reader, which sends the secret itself (`getBikesMapUrl(server)`) |
-| `GET /api/devices/notices` | | `DeviceNotices` | what the store has for the device's notice board (TfL, the Met Office, the Environment Agency's flood warnings, bank holidays, MET Norway's warnings covering a Norwegian postcode, the National Weather Service's alerts at a US ZIP code, the MTA's subway alerts about its stations and their lines, and its owner's parcels when switched on) and every Tube line's status, as each provider stored it |
+| `GET /api/devices/notices` | | `DeviceNotices` | what the store has for the device's notice board (TfL, the Met Office, the Environment Agency's flood warnings, bank holidays, MET Norway's warnings covering a Norwegian postcode, the National Weather Service's alerts at a US ZIP code, the MTA's subway alerts about its stations and their lines, its household's bin collection days with an address set, in any country, and its owner's parcels when switched on) and every Tube line's status, as each provider stored it |
 | `GET /api/devices/clips/recipients` | | `ClipRecipients` | the touchscreens a clip can be sent to: every other paired touchscreen, by name |
 | `POST /api/devices/clips` | `ClipUpload`, a multipart form | `ClipSent` (201); 400, 413, 502 | a voice or video clip (WebM, at most 60 s and 20 MB) sent to one or more of them, each of which has it in its inbox for 7 days |
 | `GET /api/devices/clips` | | `ClipInbox` | the touchscreen's inbox: the clips sent to it, newest first, each heard or not, until it expires or is deleted |
@@ -253,7 +253,8 @@ touchscreen's own app for a touchscreen. So that both say the same thing, the st
 `countdown_api/messages`: [ICU MessageFormat](https://unicode-org.github.io/icu/userguide/format_parse/messages/) by
 id, each with a description and its string in English and Norwegian (`notices.json`: the notice board's line
 statuses, TfL's station and road disruptions, flood warnings, the Met Office's and MET Norway's weather warnings, the
-clocks changing, and the UK's bank holidays and Norway's public holidays). Each side formats them with its own ICU formatter, so a string keeps to
+clocks changing, the UK's bank holidays and Norway's public holidays, and a household's next bin collection, with
+the kinds of waste in the words of the board's country). Each side formats them with its own ICU formatter, so a string keeps to
 what every formatter does alike: named arguments, `select`, and `plural` with `one` and `other`. Dates and times are
 formatted by the caller and passed in as text. Only what more than one kind of screen says is here.
 

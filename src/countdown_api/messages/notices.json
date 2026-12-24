@@ -150,7 +150,7 @@
     "nb": "I morgen"
   },
   "notice.bins.title": {
-    "description": "The title of the notice for a household's next bin collection, for a Norwegian board with an address set. Its summary is notice.bins.summary's.",
+    "description": "The title of the notice for a household's next bin collection, for a board with an address set, in any country. Its summary is notice.bins.summary's.",
     "en": "Bin collection",
     "nb": "Avfallstømming"
   },
@@ -160,7 +160,7 @@
     "nb": "Avfall"
   },
   "notice.bins.summary": {
-    "description": "The next bin collection under its title: `when` is notice.day.today's, notice.day.tomorrow's or its date, `fractions` the kinds of waste emptied that day, each notice.bins.fraction's, joined with commas (\"Thu 26 Nov – Paper, Residual waste\").",
+    "description": "The next bin collection under its title: `when` is notice.day.today's, notice.day.tomorrow's or its date, `fractions` the kinds of waste emptied that day, each in the words of its board's country (notice.bins.fraction_gb's on a UK board, notice.bins.fraction_us's on a US one, notice.bins.fraction's on any other), a word several kinds share said once, joined with commas (\"Thu 26 Nov – Paper, Residual waste\").",
     "en": "{when} – {fractions}",
     "nb": "{when} – {fractions}"
   },
@@ -173,5 +173,15 @@
     "description": "A kind of waste, by Binable's key for it (BinCollection's fraction): paper, bio (food waste), residualWaste (and its less frequent and container collections), reusableMaterials (plastic and other packaging), glassContainer (glass and metal), christmasTree, toxic (hazardous waste), diaper, hedgeTreeTrimming (garden waste), collectionStation (a mobile collection point) or fleaMarket (reusable items); in the middle of a list.",
     "en": "{fraction, select, paper {Paper} bio {Food waste} residualWaste {Residual waste} residualWasteLessFrequent {Residual waste} residualWasteContainer {Residual waste} residualWasteContainerLessFrequent {Residual waste} reusableMaterials {Plastic} glassContainer {Glass and metal} christmasTree {Christmas trees} toxic {Hazardous waste} diaper {Nappies} hedgeTreeTrimming {Garden waste} collectionStation {Collection point} fleaMarket {Reuse} other {Other waste}}",
     "nb": "{fraction, select, paper {Papir} bio {Matavfall} residualWaste {Restavfall} residualWasteLessFrequent {Restavfall} residualWasteContainer {Restavfall} residualWasteContainerLessFrequent {Restavfall} reusableMaterials {Plast} glassContainer {Glass og metall} christmasTree {Juletrær} toxic {Farlig avfall} diaper {Bleier} hedgeTreeTrimming {Hageavfall} collectionStation {Miljøstasjon} fleaMarket {Ombruk} other {Annet avfall}}"
+  },
+  "notice.bins.fraction_gb": {
+    "description": "notice.bins.fraction in a UK board's words (NoticeBoard.country GB), by the same keys: residualWaste and its less frequent and container collections are refuse, paper and reusableMaterials both recycling, bio food waste, hedgeTreeTrimming garden waste and glassContainer glass; the rest as notice.bins.fraction has them. A US board uses notice.bins.fraction_us, and a board in any other country notice.bins.fraction.",
+    "en": "{fraction, select, paper {Recycling} bio {Food waste} residualWaste {Refuse} residualWasteLessFrequent {Refuse} residualWasteContainer {Refuse} residualWasteContainerLessFrequent {Refuse} reusableMaterials {Recycling} glassContainer {Glass} christmasTree {Christmas trees} toxic {Hazardous waste} diaper {Nappies} hedgeTreeTrimming {Garden waste} collectionStation {Collection point} fleaMarket {Reuse} other {Other waste}}",
+    "nb": "{fraction, select, paper {Gjenvinning} bio {Matavfall} residualWaste {Restavfall} residualWasteLessFrequent {Restavfall} residualWasteContainer {Restavfall} residualWasteContainerLessFrequent {Restavfall} reusableMaterials {Gjenvinning} glassContainer {Glass} christmasTree {Juletrær} toxic {Farlig avfall} diaper {Bleier} hedgeTreeTrimming {Hageavfall} collectionStation {Miljøstasjon} fleaMarket {Ombruk} other {Annet avfall}}"
+  },
+  "notice.bins.fraction_us": {
+    "description": "notice.bins.fraction in a US board's words (NoticeBoard.country US), by the same keys: residualWaste and its less frequent and container collections are trash, paper, reusableMaterials and glassContainer all recycling, and bio and hedgeTreeTrimming both compost; the rest as notice.bins.fraction has them. A UK board uses notice.bins.fraction_gb, and a board in any other country notice.bins.fraction.",
+    "en": "{fraction, select, paper {Recycling} bio {Compost} residualWaste {Trash} residualWasteLessFrequent {Trash} residualWasteContainer {Trash} residualWasteContainerLessFrequent {Trash} reusableMaterials {Recycling} glassContainer {Recycling} christmasTree {Christmas trees} toxic {Hazardous waste} diaper {Nappies} hedgeTreeTrimming {Compost} collectionStation {Collection point} fleaMarket {Reuse} other {Other waste}}",
+    "nb": "{fraction, select, paper {Gjenvinning} bio {Kompost} residualWaste {Restavfall} residualWasteLessFrequent {Restavfall} residualWasteContainer {Restavfall} residualWasteContainerLessFrequent {Restavfall} reusableMaterials {Gjenvinning} glassContainer {Gjenvinning} christmasTree {Juletrær} toxic {Farlig avfall} diaper {Bleier} hedgeTreeTrimming {Kompost} collectionStation {Miljøstasjon} fleaMarket {Ombruk} other {Annet avfall}}"
   }
 }

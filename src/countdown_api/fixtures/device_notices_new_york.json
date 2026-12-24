@@ -1,8 +1,9 @@
 {
-  "about": "A Manhattan touchscreen's notices (getNotices), for the ZIP code 10036 and one MTA stop, Times Sq-42 St (MTA:127, served by the 1, 2 and 3, as departures_mta.json has it): the National Weather Service's alerts nws.json stored for 10036, as they came, and the MTA's alerts from mta_alerts.json narrowed to the two about its station or its lines (the 1, 2 and 3's delays, and the elevator at 127N), in the feed's order; the A and C's and the N, Q, R and W's planned work are left out. For its subway status panel, mta_network has the alerts naming a line that are in force at mta_alerts.json's fetched_at: the 1, 2 and 3's delays and the N, Q, R and W's planned part suspension; the A and C's planned work starts later, and the elevator names no line. Its UK and Norwegian sources are null or empty, as its postcode is a US ZIP code and it has no TfL or Entur stops, and it has no parcels switched on.",
+  "about": "A Manhattan touchscreen's notices (getNotices), for the ZIP code 10036 and one MTA stop, Times Sq-42 St (MTA:127, served by the 1, 2 and 3, as departures_mta.json has it): the National Weather Service's alerts nws.json stored for 10036, as they came, and the MTA's alerts from mta_alerts.json narrowed to the two about its station or its lines (the 1, 2 and 3's delays, and the elevator at 127N), in the feed's order; the A and C's and the N, Q, R and W's planned work are left out. For its subway status panel, mta_network has the alerts naming a line that are in force at mta_alerts.json's fetched_at: the 1, 2 and 3's delays and the N, Q, R and W's planned part suspension; the A and C's planned work starts later, and the elevator names no line. Its household's `address` (1475 Broadway, One Times Square, where no one lives; its config's notice_board.address) has the bins provider's value from bins.json, the NYC Department of Sanitation's collection days. Its UK and Norwegian sources are null or empty, as its postcode is a US ZIP code and it has no TfL or Entur stops, and it has no parcels switched on.",
   "postcode": "10036",
   "location": "v1:location:10036",
   "mta_stops": ["MTA:127"],
+  "address": { "street": "Broadway", "house_number": "1475", "city": "New York" },
   "notices": {
     "postcode": "10036",
     "country": "US",
@@ -15,7 +16,42 @@
     "parcels": null,
     "floods": null,
     "metalerts": null,
-    "bins": null,
+    "bins": {
+      "fetched_at": "2026-12-01T12:00:00Z",
+      "found": true,
+      "provider": "NYC Department of Sanitation",
+      "collections": [
+        {
+          "fraction": "paper",
+          "dates": ["2026-12-02", "2026-12-09", "2026-12-16"]
+        },
+        {
+          "fraction": "bio",
+          "dates": ["2026-12-02", "2026-12-09", "2026-12-16"]
+        },
+        {
+          "fraction": "residualWaste",
+          "dates": [
+            "2026-12-02",
+            "2026-12-04",
+            "2026-12-07",
+            "2026-12-09",
+            "2026-12-11",
+            "2026-12-14",
+            "2026-12-16",
+            "2026-12-18"
+          ]
+        },
+        {
+          "fraction": "reusableMaterials",
+          "dates": ["2026-12-02", "2026-12-09", "2026-12-16"]
+        },
+        {
+          "fraction": "hedgeTreeTrimming",
+          "dates": ["2026-12-02", "2026-12-09", "2026-12-16"]
+        }
+      ]
+    },
     "nws": {
       "fetched_at": "2026-12-01T17:00:00Z",
       "postcode": "10036",
