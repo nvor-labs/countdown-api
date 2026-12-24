@@ -75,6 +75,20 @@ def test_each_countrys_words_for_a_kind_of_waste_take_what_norways_do() -> None:
             assert shape(Parser().parse(MESSAGES[message_id][language])) == norway
 
 
+def test_the_bins_title_has_the_day_when_it_is_today_or_tomorrow() -> None:
+    for language in messages.LANGUAGES:
+        (select,) = Parser().parse(MESSAGES["notice.bins.title"][language])
+        assert (select["name"], select["type"]) == ("day", "select")
+        assert set(select["options"]) == {"today", "tomorrow", "other"}
+        # The plain title, then the day as the catalog words it.
+        plain = "".join(select["options"]["other"])
+        for day in ("today", "tomorrow"):
+            word = messages.catalog(language)[f"notice.day.{day}"].lower()
+            assert "".join(select["options"][day]) == f"{plain} {word}"
+        # A later day is in the line under the title, with the kinds of waste.
+        assert set(shape(Parser().parse(MESSAGES["notice.bins.summary"][language]))) == {"when", "fractions"}
+
+
 def test_a_string_has_no_formatting_only_some_formatters_do() -> None:
     for message in MESSAGES.values():
         for language in messages.LANGUAGES:
