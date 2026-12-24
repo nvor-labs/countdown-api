@@ -665,8 +665,11 @@ keys:
       country (a Norwegian municipality's, a UK council's, New York's Department of Sanitation's): the days ahead,
       about three months of them for a Norwegian address, for each kind of waste collected there. The provider asks
       Binable with the country the address's postcode tells: four digits is Norway (NO), five digits is the US (US),
-      anything else is the UK (GB). An address Binable has no calendar for is written too, as not found, so a board
-      shows no bin notice rather than wait. The address is hashed so that no key names a home.
+      anything else is the UK (GB). For a New York address (one whose provider Binable names "NYC Department of
+      Sanitation") it leaves out the days New York's 311 calendar (https://portal.311.nyc.gov/home-cal/) says
+      collections are suspended on, among today and the next three days by New York's date; where 311 can't be read,
+      the days stay as Binable had them. An address Binable has no calendar for is written too, as not found, so a
+      board shows no bin notice rather than wait. The address is hashed so that no key names a home.
 
 # The Lua scripts both sides run. Each becomes a countdown_api.scripts.Script of the same name (upper case), carrying
 # the source byte for byte and its SHA1, which EVALSHA calls it by.
@@ -6406,8 +6409,11 @@ $defs:
   StoredBinCollections:
     description: >-
       The value of v1:bins:<SHA1 of the address>: a household's bin collection days as Binable had them at
-      fetched_at, or that Binable has none for it, in the same shape in every country. `found` and `collections` go
-      together: an address not found has no collections.
+      fetched_at, or that Binable has none for it, in the same shape in every country. A New York address's (its
+      provider "NYC Department of Sanitation") are Binable's without the days New York's 311 calendar said collections
+      were suspended on, among the day it was fetched and the next three by New York's date; they are as Binable had
+      them where 311 couldn't be read. `found` and `collections` go together: an address not found has no
+      collections.
     type: object
     properties:
       fetched_at:

@@ -861,8 +861,11 @@ def bins(address: str) -> str:
     country (a Norwegian municipality's, a UK council's, New York's Department of Sanitation's): the days ahead, about
     three months of them for a Norwegian address, for each kind of waste collected there. The provider asks Binable with
     the country the address's postcode tells: four digits is Norway (NO), five digits is the US (US), anything else is
-    the UK (GB). An address Binable has no calendar for is written too, as not found, so a board shows no bin notice
-    rather than wait. The address is hashed so that no key names a home.
+    the UK (GB). For a New York address (one whose provider Binable names "NYC Department of Sanitation") it leaves out
+    the days New York's 311 calendar (https://portal.311.nyc.gov/home-cal/) says collections are suspended on, among
+    today and the next three days by New York's date; where 311 can't be read, the days stay as Binable had them. An
+    address Binable has no calendar for is written too, as not found, so a board shows no bin notice rather than wait.
+    The address is hashed so that no key names a home.
 
     A Redis string of models.StoredBinCollections (json), with a TTL of 129600 s: renewed every 12 hours, while the
     address is in v1:sub:address.
