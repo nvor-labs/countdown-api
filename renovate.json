@@ -2,7 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "The base (daily schedule, semantic commits, one grouped `chore(deps): update dependencies` PR for every manager, majors included) comes from the shared preset in nvorkinn/.github; Renovate bumps its pinned tag. This file only adds the custom manager for openapi-generator's version, the typescript major rule below, and `go mod tidy` after a Go module update, so go.sum keeps what CI's tidy check asks for.",
   "postUpdateOptions": ["gomodTidy"],
-  "extends": ["github>nvorkinn/.github#v1.13.0"],
+  "extends": ["github>nvorkinn/.github#v1.14.0"],
   "customManagers": [
     {
       "description": "openapitools.json pins the openapi-generator jar that writes the C++ headers in cpp/countdown_api. No built-in manager reads it (npm only sees the wrapper, @openapitools/openapi-generator-cli, in package.json), so this reads `generator-cli.version` and looks the jar up on Maven Central.",
