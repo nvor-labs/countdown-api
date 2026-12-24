@@ -2442,7 +2442,7 @@ export interface components {
       /** @description The flood area it's for (the area's notation, "062FWF46Southwrk"). */
       floodAreaID: string;
     };
-    /** @description The value of v1:bins:<SHA1 of the address>: a household's bin collection days as Binable had them at fetched_at, or that Binable has none for it, in the same shape in every country. `found` and `collections` go together: an address not found has no collections. */
+    /** @description The value of v1:bins:<SHA1 of the address>: a household's bin collection days as Binable had them at fetched_at, or that Binable has none for it, in the same shape in every country. A New York address's (its provider "NYC Department of Sanitation") are Binable's without the days New York's 311 calendar said collections were suspended on, among the day it was fetched and the next three by New York's date; they are as Binable had them where 311 couldn't be read. `found` and `collections` go together: an address not found has no collections. */
     StoredBinCollections: {
       /** Format: date-time */
       fetched_at: string;
