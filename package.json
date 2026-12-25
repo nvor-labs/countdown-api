@@ -6,7 +6,7 @@
   "license": "MIT",
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
-    "@openapitools/openapi-generator-cli": "2.44.1",
+    "@openapitools/openapi-generator-cli": "2.45.0",
     "openapi-typescript": "7.13.0",
     "typescript": "^5.9.3"
   }
