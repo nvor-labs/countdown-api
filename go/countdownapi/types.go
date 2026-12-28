@@ -1650,7 +1650,7 @@ type DeviceRegistered struct {
 	DeviceID DeviceID `json:"device_id"`
 }
 
-// DeviceRegistration What POST /api/devices/register takes. Every device says its size; an e-paper screen also says the format it takes its frame in (its config's format), while a touchscreen draws itself, so says no format, and may say whether it can set its screen's brightness.
+// DeviceRegistration What POST /api/devices/register takes. Every device says its size; an e-paper screen also says the format it takes its frame in (its config's format), while a touchscreen draws itself, so says no format, and may say whether it can set its screen's brightness and which Pi it is.
 type DeviceRegistration struct {
 	// BrightnessControl Whether a touchscreen can set its screen's brightness (its config's brightness_control). Only a touchscreen says; left out is false.
 	BrightnessControl *bool `json:"brightness_control,omitempty"`
@@ -1666,6 +1666,9 @@ type DeviceRegistration struct {
 
 	// Secret A random string the device generated and keeps, sent from then on as Authorization: Bearer <secret>. Never logged; the broker keeps only its hash.
 	Secret string `json:"secret"`
+
+	// Serial Which Pi a touchscreen is, so that one set up again, with a new secret, can take the place of its earlier registration once it is paired. Only a touchscreen says; left out when it can't read it. Anyone can register, so it says which Pi the device claims to be and proves nothing.
+	Serial *PiSerial `json:"serial,omitempty"`
 
 	// Type Optional, so a screen that doesn't send it registers as epaper.
 	Type *DeviceType `json:"type,omitempty"`
@@ -2000,8 +2003,14 @@ type KioskHealthReport struct {
 	// Errors What the kiosk's app and services logged as a warning or worse since the last report the broker took, oldest first; at most this many, the newest.
 	Errors *[]KioskLogLine `json:"errors,omitempty"`
 
+	// Serial Which Pi it is, as it registers with it; left out when it can't read it.
+	Serial *PiSerial `json:"serial,omitempty"`
+
 	// Status What a touchscreen kiosk is doing now, as its debug console's status shows it. Never what plays: only whether something does.
 	Status *KioskStatus `json:"status,omitempty"`
+
+	// TailscaleNodeID Its node on the admin's tailnet, by the id Tailscale's API takes; left out while it has none. The broker takes the node off the tailnet once the kiosk has been set up again as another.
+	TailscaleNodeID *string `json:"tailscale_node_id,omitempty"`
 
 	// UpdateFailure The last nightly update, when it failed and the kiosk hasn't reported it yet; null otherwise.
 	UpdateFailure *KioskUpdateFailure `json:"update_failure"`
@@ -2381,6 +2390,9 @@ type ParcelsKeptHours int
 
 // ParcelsLinkStatus Whether Parcel took the device's API key at the last poll; the value of v1:parcels-status:<device id>.
 type ParcelsLinkStatus string
+
+// PiSerial A Raspberry Pi's serial number, 16 hex digits, as its firmware has it. The Pi's for good: flashing it again or resetting it leaves it as it was.
+type PiSerial = string
 
 // PlaceSearchResult A town or city that searchPlaces found, for the weather (SearchResult); its `id` is Open-Meteo's.
 type PlaceSearchResult struct {
