@@ -1540,12 +1540,18 @@ class DeviceRegistered(BaseModel):
     )
 
 
+PiSerial = Annotated[str, Field(pattern="^[0-9a-f]{16}$")]
+"""A Raspberry Pi's serial number, 16 hex digits, as its firmware has it. The Pi's for good: flashing
+it again or resetting it leaves it as it was.
+"""
+
+
 class DeviceRegistration(BaseModel):
     """What POST /api/devices/register takes.
 
     Every device says its size; an e-paper screen also says the format it takes its frame in (its
     config's format), while a touchscreen draws itself, so says no format, and may say whether it can
-    set its screen's brightness.
+    set its screen's brightness and which Pi it is.
     """
 
     secret: Annotated[str, Field(min_length=16)] = Field(
@@ -1580,6 +1586,13 @@ class DeviceRegistration(BaseModel):
             "The name the device was given where it was made, such as a friend's touchscreen's own (The Norbeats). A "
             "new device starts with it as its name, which the other touchscreens and the settings site show (its owner"
             " can still rename it there); left out, the device has none until its owner gives it one."
+        ),
+    )
+    serial: PiSerial | None = Field(
+        default=None,
+        description=(
+            "A Raspberry Pi's serial number, 16 hex digits, as its firmware has it. The Pi's for good: flashing it "
+            "again or resetting it leaves it as it was."
         ),
     )
 
@@ -2144,6 +2157,20 @@ class KioskHealthReport(BaseModel):
         description=(
             "What the kiosk's app and services logged as a warning or worse since the last report the broker took, "
             "oldest first; at most this many, the newest."
+        ),
+    )
+    serial: PiSerial | None = Field(
+        default=None,
+        description=(
+            "A Raspberry Pi's serial number, 16 hex digits, as its firmware has it. The Pi's for good: flashing it "
+            "again or resetting it leaves it as it was."
+        ),
+    )
+    tailscale_node_id: Annotated[str, Field(pattern="^[0-9A-Za-z]{1,64}$")] | None = Field(
+        default=None,
+        description=(
+            "Its node on the admin's tailnet, by the id Tailscale's API takes; left out while it has none. The broker "
+            "takes the node off the tailnet once the kiosk has been set up again as another."
         ),
     )
 

@@ -1070,6 +1070,8 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @description A Raspberry Pi's serial number, 16 hex digits, as its firmware has it. The Pi's for good: flashing it again or resetting it leaves it as it was. */
+    PiSerial: string;
     /** @description A device's id, 12 hex digits (six random bytes), as the broker registered it. */
     DeviceId: string;
     /** @description A subscription set's members, in no order. See `sources` for each source's. */
@@ -1346,7 +1348,7 @@ export interface components {
      * @enum {string}
      */
     DeviceType: "epaper" | "touchscreen";
-    /** @description What POST /api/devices/register takes. Every device says its size; an e-paper screen also says the format it takes its frame in (its config's format), while a touchscreen draws itself, so says no format, and may say whether it can set its screen's brightness. */
+    /** @description What POST /api/devices/register takes. Every device says its size; an e-paper screen also says the format it takes its frame in (its config's format), while a touchscreen draws itself, so says no format, and may say whether it can set its screen's brightness and which Pi it is. */
     DeviceRegistration: {
       /** @description A random string the device generated and keeps, sent from then on as Authorization: Bearer <secret>. Never logged; the broker keeps only its hash. */
       secret: string;
@@ -1368,6 +1370,8 @@ export interface components {
       brightness_control: boolean;
       /** @description The name the device was given where it was made, such as a friend's touchscreen's own (The Norbeats). A new device starts with it as its name, which the other touchscreens and the settings site show (its owner can still rename it there); left out, the device has none until its owner gives it one. */
       name?: string;
+      /** @description Which Pi a touchscreen is, so that one set up again, with a new secret, can take the place of its earlier registration once it is paired. Only a touchscreen says; left out when it can't read it. Anyone can register, so it says which Pi the device claims to be and proves nothing. */
+      serial?: components["schemas"]["PiSerial"];
     };
     /** @description What POST /api/devices/register answers. */
     DeviceRegistered: {
@@ -1406,6 +1410,10 @@ export interface components {
       vitals?: components["schemas"]["KioskVitals"];
       /** @description What the kiosk's app and services logged as a warning or worse since the last report the broker took, oldest first; at most this many, the newest. */
       errors?: components["schemas"]["KioskLogLine"][];
+      /** @description Which Pi it is, as it registers with it; left out when it can't read it. */
+      serial?: components["schemas"]["PiSerial"];
+      /** @description Its node on the admin's tailnet, by the id Tailscale's API takes; left out while it has none. The broker takes the node off the tailnet once the kiosk has been set up again as another. */
+      tailscale_node_id?: string;
     };
     /** @description What a touchscreen kiosk is doing now, as its debug console's status shows it. Never what plays: only whether something does. */
     KioskStatus: {
@@ -2880,6 +2888,7 @@ export interface components {
   headers: never;
   pathItems: never;
 }
+export type PiSerial = components["schemas"]["PiSerial"];
 export type DeviceId = components["schemas"]["DeviceId"];
 export type Subscription = components["schemas"]["Subscription"];
 export type SubChanged = components["schemas"]["SubChanged"];

@@ -32,6 +32,7 @@ int main() {
   touchscreen.width = 1280;
   touchscreen.height = 800;
   touchscreen.brightness_control = false;
+  touchscreen.serial = "10000000a1b2c3d4";
   print(api::registerDevice(touchscreen));
 
   // frame_poll.json's report.

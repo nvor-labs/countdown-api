@@ -84,7 +84,7 @@ its SHA1 (what `EVALSHA` calls it by) is the same everywhere.
 
 | route | takes | answers | what it is |
 | --- | --- | --- | --- |
-| `POST /api/devices/register` | `DeviceRegistration` | `DeviceRegistered` (201 new, 200 again) | a device's identity, from a secret it keeps, and its size; an e-paper screen's also says its frame format |
+| `POST /api/devices/register` | `DeviceRegistration` | `DeviceRegistered` (201 new, 200 again) | a device's identity, from a secret it keeps, and its size; an e-paper screen's also says its frame format, and a touchscreen's which Pi it is |
 | `POST /api/frame` | `FrameReport`, `If-None-Match` | the frame's bytes with its `ETag` (200), or 304, 404, 409; `Retry-After` | an e-paper screen's poll for its frame, in a loop, sleeping `Retry-After` between; its body is what it measured and logged since the last |
 | `POST /api/devices/health` | `KioskHealthReport` | 204; 403 until it's paired, 409 for an e-paper screen | a touchscreen kiosk's report, every 15 minutes or so and soon after its status changes: the version it runs, its status, its Pi's vitals, the errors it logged since the last, and a failed nightly update it hasn't reported yet with that update's logs; the server keeps the latest status and vitals, records the ping (`kiosk_up`) and the numbers in VictoriaMetrics and forwards the logs to VictoriaLogs |
 | `GET /api/devices/config` | | `ConfigResponse`, its version as `ETag` | the device's config: for an e-paper screen, the pairing value (`pairing_code` set) until it's paired |

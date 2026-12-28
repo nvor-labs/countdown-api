@@ -280,6 +280,16 @@ def test_a_kiosks_health_report_carries_its_status_its_vitals_and_its_errors() -
     assert (older.status, older.vitals, older.errors) == (None, None, None)
 
 
+def test_a_kiosks_health_report_says_which_pi_it_is_and_its_node_on_the_tailnet() -> None:
+    report = check("KioskHealthReport", STATUS_REPORT)
+    # The same Pi as the one that registered.
+    assert report.serial == TOUCHSCREEN["registration"]["serial"]
+    assert report.tailscale_node_id == "nExample4CNTRL"
+    # Neither is there from a kiosk from before them, or a Pi that couldn't read them.
+    older = check("KioskHealthReport", fixtures.load("kiosk_health.json")["report"])
+    assert (older.serial, older.tailscale_node_id) == (None, None)
+
+
 def test_a_kiosk_can_say_it_does_not_know() -> None:
     # Nothing playing, no Sonos group and no problem; and a Pi whose readings all failed still reports.
     quiet = {**STATUS_REPORT["status"], "active_device": None, "sonos_group": None, "problem": None}
@@ -298,6 +308,9 @@ def test_a_kiosk_can_say_it_does_not_know() -> None:
         pytest.param({"status": {**STATUS_REPORT["status"], "track": "A song"}}, id="a-track"),
         pytest.param({"vitals": {**STATUS_REPORT["vitals"], "disk_free_mb": -1}}, id="negative-disk"),
         pytest.param({"errors": STATUS_REPORT["errors"] * 51}, id="too-many-errors"),
+        pytest.param({"serial": "a1b2c3d4"}, id="half-a-serial"),
+        # It goes in a path of Tailscale's API.
+        pytest.param({"tailscale_node_id": "../keys/k1"}, id="a-path-for-a-node"),
     ],
 )
 def test_a_health_report_the_contract_does_not_allow_is_refused(change: dict[str, Any]) -> None:
@@ -316,6 +329,8 @@ def test_touchscreen_registers_on_the_screens_route_and_reads_and_saves_its_conf
     check_schema("DeviceId", device_id)
     registration = check("DeviceRegistration", TOUCHSCREEN["registration"])
     assert registration.type == "touchscreen"
+    # Its Pi's serial number, the same however often it registers with a new secret.
+    assert registration.serial == "10000000a1b2c3d4"
     # An e-paper screen registers on the same route, with its frame format as well as its size, and no type.
     assert check("DeviceRegistration", TOUCHSCREEN["epaper_registration"]).type is None
     # A friend's touchscreen registers with the name it was given, which it starts with.
@@ -833,6 +848,8 @@ def test_registrations_take_only_whats_allowed() -> None:
         {key: value for key, value in epaper.items() if key != "format"},
         {key: value for key, value in TOUCHSCREEN["registration"].items() if key != "height"},
         {**TOUCHSCREEN["registration"], "format": "png"},
+        {**TOUCHSCREEN["registration"], "serial": "10000000A1B2C3D4"},
+        {**epaper, "serial": TOUCHSCREEN["registration"]["serial"]},
     ):
         with pytest.raises(jsonschema.ValidationError):
             check_schema("DeviceRegistration", wrong)

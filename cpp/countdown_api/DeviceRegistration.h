@@ -13,7 +13,7 @@ namespace countdown_api {
 
 // What POST /api/devices/register takes. Every device says its size; an e-paper screen also says the format it takes
 // its frame in (its config's format), while a touchscreen draws itself, so says no format, and may say whether it can
-// set its screen's brightness.
+// set its screen's brightness and which Pi it is.
 struct DeviceRegistration {
   enum class FormatEnum {
     Mono1bppPacked,
@@ -38,6 +38,10 @@ struct DeviceRegistration {
   // starts with it as its name, which the other touchscreens and the settings site show (its owner can still rename it
   // there); left out, the device has none until its owner gives it one.
   std::optional<std::string> name;
+  // Which Pi a touchscreen is, so that one set up again, with a new secret, can take the place of its earlier
+  // registration once it is paired. Only a touchscreen says; left out when it can't read it. Anyone can register, so it
+  // says which Pi the device claims to be and proves nothing.
+  std::optional<std::string> serial;
 
   // This as JSON, as the contract's DeviceRegistration says: a field that isn't set is left out.
   std::string toJson() const;
@@ -67,6 +71,7 @@ inline void writeJson(std::string& out, const DeviceRegistration& value) {
   object.field("format", value.format);
   object.field("brightness_control", value.brightness_control);
   object.field("name", value.name);
+  object.field("serial", value.serial);
   object.end();
 }
 
