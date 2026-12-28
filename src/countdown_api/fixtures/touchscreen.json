@@ -6,7 +6,8 @@
     "type": "touchscreen",
     "width": 1280,
     "height": 800,
-    "brightness_control": false
+    "brightness_control": false,
+    "serial": "10000000a1b2c3d4"
   },
   "epaper_registration": {
     "secret": "example-not-a-real-secret-0002",

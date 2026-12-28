@@ -4125,6 +4125,11 @@
     }
   },
   "$defs": {
+    "PiSerial": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$",
+      "description": "A Raspberry Pi's serial number, 16 hex digits, as its firmware has it. The Pi's for good: flashing it again or resetting it leaves it as it was."
+    },
     "DeviceId": {
       "type": "string",
       "pattern": "^[0-9a-f]{12}$",
@@ -4730,7 +4735,7 @@
       "description": "What kind of device: an e-paper screen (countdown-esp32), which shows the frames the render pool draws, or a touchscreen, which draws itself from its config."
     },
     "DeviceRegistration": {
-      "description": "What POST /api/devices/register takes. Every device says its size; an e-paper screen also says the format it takes its frame in (its config's format), while a touchscreen draws itself, so says no format, and may say whether it can set its screen's brightness.",
+      "description": "What POST /api/devices/register takes. Every device says its size; an e-paper screen also says the format it takes its frame in (its config's format), while a touchscreen draws itself, so says no format, and may say whether it can set its screen's brightness and which Pi it is.",
       "type": "object",
       "if": {
         "properties": {
@@ -4748,7 +4753,14 @@
       "else": {
         "required": ["format"],
         "not": {
-          "required": ["brightness_control"]
+          "anyOf": [
+            {
+              "required": ["brightness_control"]
+            },
+            {
+              "required": ["serial"]
+            }
+          ]
         }
       },
       "properties": {
@@ -4786,6 +4798,10 @@
           "minLength": 1,
           "maxLength": 40,
           "description": "The name the device was given where it was made, such as a friend's touchscreen's own (The Norbeats). A new device starts with it as its name, which the other touchscreens and the settings site show (its owner can still rename it there); left out, the device has none until its owner gives it one."
+        },
+        "serial": {
+          "$ref": "#/$defs/PiSerial",
+          "description": "Which Pi a touchscreen is, so that one set up again, with a new secret, can take the place of its earlier registration once it is paired. Only a touchscreen says; left out when it can't read it. Anyone can register, so it says which Pi the device claims to be and proves nothing."
         }
       },
       "required": ["secret", "width", "height"]
@@ -4875,6 +4891,15 @@
             "$ref": "#/$defs/KioskLogLine"
           },
           "description": "What the kiosk's app and services logged as a warning or worse since the last report the broker took, oldest first; at most this many, the newest."
+        },
+        "serial": {
+          "$ref": "#/$defs/PiSerial",
+          "description": "Which Pi it is, as it registers with it; left out when it can't read it."
+        },
+        "tailscale_node_id": {
+          "type": "string",
+          "pattern": "^[0-9A-Za-z]{1,64}$",
+          "description": "Its node on the admin's tailnet, by the id Tailscale's API takes; left out while it has none. The broker takes the node off the tailnet once the kiosk has been set up again as another."
         }
       },
       "required": ["version", "update_failure"]
