@@ -682,6 +682,43 @@ def test_a_device_is_told_which_services_its_owners_account_has_linked_and_nothi
     assert all(set(link) == {"linked"} for link in TOUCHSCREEN["account"].values())
 
 
+OAUTH_CLIENT = fixtures.load("device_oauth_client.json")
+
+
+def test_a_device_someone_owns_is_answered_its_own_oauth_client_and_nothing_of_its_secret() -> None:
+    operation = contract()["paths"]["/api/devices/oauth-client"]["post"]
+    answers = OAUTH_CLIENT["answers"]
+    # An example of every answer the route gives, none of them kept by anything on the way.
+    assert sorted(str(answer["status"]) for answer in answers.values()) == sorted(operation["responses"])
+    assert all(answer["headers"]["Cache-Control"] == "no-store" for answer in answers.values())
+    # Only the 200 has a body: the client's ID, which is the device's own however often it asks.
+    assert [name for name, answer in answers.items() if "answer" in answer] == ["created"]
+    created = answers["created"]
+    assert created["status"] == 200
+    assert check("DeviceOAuthClient", created["answer"]).client_id == f"screen-{OAUTH_CLIENT['device_id']}"
+    assert set(created["answer"]) == {"client_id"}
+    # The touchscreen asks with the secret it registered with, which is its client's secret and is in no answer.
+    assert OAUTH_CLIENT["device_id"] == TOUCHSCREEN["device_id"]
+    assert OAUTH_CLIENT["secret"] == TOUCHSCREEN["registration"]["secret"]
+    assert OAUTH_CLIENT["secret"] not in json.dumps(answers)
+    # The refusals: an unknown secret, a server with no OAuth, a device no one owns yet, and Pocket ID out of reach,
+    # the one that says when to ask again.
+    refused = {name: answer["status"] for name, answer in answers.items() if name != "created"}
+    assert refused == {"unknown_secret": 401, "no_oauth": 404, "not_paired": 409, "unavailable": 503}
+    assert [name for name, answer in answers.items() if "Retry-After" in answer["headers"]] == ["unavailable"]
+    assert int(answers["unavailable"]["headers"]["Retry-After"]) > 0
+
+
+def test_an_oauth_clients_id_is_one_pocket_id_takes() -> None:
+    jsonschema = pytest.importorskip("jsonschema")
+    check("DeviceOAuthClient", {"client_id": "x" * 128})
+    for wrong in ({}, {"client_id": ""}, {"client_id": "x" * 129}, {"client_id": 7}):
+        with pytest.raises(jsonschema.ValidationError):
+            check_schema("DeviceOAuthClient", wrong)
+        with pytest.raises(ValidationError):
+            check_model("DeviceOAuthClient", wrong)
+
+
 def test_a_touchscreen_registers_through_the_login_with_its_secrets_hash() -> None:
     query = check("TouchscreenRegistration", TOUCHSCREEN["register"])
     registration = check("DeviceRegistration", TOUCHSCREEN["registration"])
@@ -1626,9 +1663,10 @@ def test_every_internal_route_has_an_example_and_its_refusals_are_its_own() -> N
         _, _, operation = INTERNAL_BY_ID[refusal["operation"]]
         assert _answer_schema(operation, refusal["status"]) == "InternalError"
         assert check("InternalError", refusal["answer"]).error
-    # The two every route answers.
+    # The three every route answers.
     assert {(r["status"], r["answer"]["error"]) for r in INTERNAL["refusals"]} >= {
         (401, "unauthorized"),
+        (403, "forbidden"),
         (503, "the internal API is off"),
     }
 

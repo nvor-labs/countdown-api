@@ -1644,6 +1644,12 @@ type DeviceNotices struct {
 // DeviceNoticesCountry defines model for DeviceNotices.Country.
 type DeviceNoticesCountry string
 
+// DeviceOAuthClient What POST /api/devices/oauth-client answers: the device's own OAuth client in Pocket ID, by its ID alone. The client's secret is the secret the device registered with, which the device has and the server never keeps.
+type DeviceOAuthClient struct {
+	// ClientID The client's ID, which the device keeps and sends to Pocket ID as `client_id` when it asks for a token (deviceOAuth). The same however often the device asks: `screen-` and the device's id.
+	ClientID string `json:"client_id"`
+}
+
 // DeviceRegistered What POST /api/devices/register answers.
 type DeviceRegistered struct {
 	// DeviceID A device's id, 12 hex digits (six random bytes), as the broker registered it.
@@ -1885,7 +1891,7 @@ type InternalDeveloperTargets struct {
 	Targets []InternalDeveloperTarget `json:"targets"`
 }
 
-// InternalError What the internal API answers with a refusal: what went wrong, as a code for the provider to act on (`unauthorized`, `not_linked`, `not_configured`, `bad_request`, `nrk_unavailable`, `spotify_unavailable`), or, for a music route's 400, a sentence saying which field is wrong. Each route's responses say which it answers. Never a token, a key or anything the request sent.
+// InternalError What the internal API answers with a refusal: what went wrong, as a code for the provider to act on (`unauthorized`, `forbidden`, `not_linked`, `not_configured`, `bad_request`, `nrk_unavailable`, `spotify_unavailable`), or, for a music route's 400, a sentence saying which field is wrong. Each route's responses say which it answers. Never a token, a key or anything the request sent.
 type InternalError struct {
 	Error string `json:"error"`
 }

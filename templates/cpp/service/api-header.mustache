@@ -4,8 +4,9 @@
 // A function per route a device written in C++ calls, named by its operationId, so a caller never writes a path or a
 // body. Each answers the request to send, as data: this sends nothing itself, so it needs no HTTP client and builds
 // for the host as it does for a board. The caller sends it with its own (`path` on the server's origin, `body` as
-// application/json, its secret as `Authorization: Bearer` where `secret` says so) and reads the answer's status and
-// headers, which each function's comment lists.
+// application/json, the device's bearer as `Authorization: Bearer` where `secret` says so) and reads the answer's
+// status and headers, which each function's comment lists. An answer whose JSON a device reads has a header for its
+// fields' names (DeviceOAuthClient.h); the caller reads the JSON itself, as these headers only write it.
 
 #include <string>
 
@@ -23,7 +24,8 @@ struct Request {
   std::string path;
   // JSON, to send as application/json; empty for none.
   std::string body;
-  // Whether the route takes the device's secret, as Authorization: Bearer <secret>.
+  // Whether the route takes the device's bearer, as Authorization: Bearer: its secret, or where the function's
+  // comment says so a token for its OAuth client, when it has one.
   bool secret;
 };
 {{#operations}}
@@ -31,7 +33,7 @@ struct Request {
 
 // {{{summary}}}
 //
-// `{{httpMethod}} {{{path}}}`{{#hasAuthMethods}}, with the device's secret{{/hasAuthMethods}}.{{#headerParams}} Takes the header {{baseName}}: {{{description}}}{{/headerParams}}
+// `{{httpMethod}} {{{path}}}`{{#vendorExtensions.x-bearer}}, with {{{vendorExtensions.x-bearer}}}{{/vendorExtensions.x-bearer}}.{{#headerParams}} Takes the header {{baseName}}: {{{description}}}{{/headerParams}}
 {{#responses}}
 // - {{code}}: {{{message}}}
 {{/responses}}

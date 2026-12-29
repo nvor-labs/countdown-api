@@ -26,6 +26,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/devices/oauth-client": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * The device's own OAuth client, made once it has an owner.
+     * @description A device that someone owns gets an OAuth client of its own in Pocket ID (DeviceOAuthClient), so that it can send a short-lived token (deviceOAuth) where it sent its secret. The server makes the client inside this request, with the secret the request carries as the client's secret: it keeps only the secret's hash, so no other request could make the client, and the device has nothing new to keep but the client's ID. Asking again answers the same client and makes nothing new. A device asks while it has no client: a touchscreen waiting to be paired, in a loop (409 until it has an owner); an e-paper screen, before each poll for its frame; and a device that was paired before it could ask, when it next starts. A touchscreen that has asked isn't paired, as far as it or its owner's phone is told, until its client is made. It takes the secret alone, never a token. A server with no OAuth set up makes no clients (404, as a server from before this route answers), and its devices carry on with their secrets. Every answer, a refusal too, is `Cache-Control: no-store`.
+     */
+    post: operations["createDeviceOAuthClient"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/frame": {
     parameters: {
       query?: never;
@@ -728,7 +748,7 @@ export interface paths {
     get?: never;
     /**
      * Set which releases a touchscreen's updater installs.
-     * @description Moves a touchscreen to an update channel (UpdateChannel), paired or not; its config (getConfig) answers the new one from then on, which is where its updater reads it. Setting the channel it is on already is a 200 and changes nothing. Answers the touchscreen as listAdminDevices lists it.
+     * @description Moves a touchscreen to an update channel (UpdateChannel), paired or not; its config (getConfig) answers the new one from then on, which is where its updater reads it. Setting the channel it is on already is a 200 and changes nothing. Answers the touchscreen as listAdminDevices lists it. As well as an admin's login, it takes Devi's token from Pocket ID as Authorization: Bearer <token>: Devi, the admin's own app, moves a touchscreen between channels from its server, where no one is signed in, with a `client_credentials` token for its own client and the devices' API as its audience. A request with an Authorization header is judged by its token alone, and no login is read.
      */
     put: operations["setTouchscreenUpdateChannel"];
     post?: never;
@@ -1376,6 +1396,11 @@ export interface components {
     /** @description What POST /api/devices/register answers. */
     DeviceRegistered: {
       device_id: components["schemas"]["DeviceId"];
+    };
+    /** @description What POST /api/devices/oauth-client answers: the device's own OAuth client in Pocket ID, by its ID alone. The client's secret is the secret the device registered with, which the device has and the server never keeps. */
+    DeviceOAuthClient: {
+      /** @description The client's ID, which the device keeps and sends to Pocket ID as `client_id` when it asks for a token (deviceOAuth). The same however often the device asks: `screen-` and the device's id. */
+      client_id: string;
     };
     /** @description What POST /api/frame takes: what an e-paper screen measured and logged since its last poll. Both are optional, and the broker forwards them as they are (the metrics to VictoriaMetrics, the logs to VictoriaLogs); a report it can't forward never fails the poll. */
     FrameReport: {
@@ -2776,7 +2801,7 @@ export interface components {
      * @description A clip's WebM file, its own bytes as they were sent (getClipMedia).
      */
     ClipMedia: string;
-    /** @description What the internal API answers with a refusal: what went wrong, as a code for the provider to act on (`unauthorized`, `not_linked`, `not_configured`, `bad_request`, `nrk_unavailable`, `spotify_unavailable`), or, for a music route's 400, a sentence saying which field is wrong. Each route's responses say which it answers. Never a token, a key or anything the request sent. */
+    /** @description What the internal API answers with a refusal: what went wrong, as a code for the provider to act on (`unauthorized`, `forbidden`, `not_linked`, `not_configured`, `bad_request`, `nrk_unavailable`, `spotify_unavailable`), or, for a music route's 400, a sentence saying which field is wrong. Each route's responses say which it answers. Never a token, a key or anything the request sent. */
     InternalError: {
       error: string;
     };
@@ -2933,6 +2958,7 @@ export type Layout = components["schemas"]["Layout"];
 export type DeviceType = components["schemas"]["DeviceType"];
 export type DeviceRegistration = components["schemas"]["DeviceRegistration"];
 export type DeviceRegistered = components["schemas"]["DeviceRegistered"];
+export type DeviceOAuthClient = components["schemas"]["DeviceOAuthClient"];
 export type FrameReport = components["schemas"]["FrameReport"];
 export type FrameLogEntry = components["schemas"]["FrameLogEntry"];
 export type KioskHealthReport = components["schemas"]["KioskHealthReport"];
@@ -3122,6 +3148,56 @@ export interface operations {
         content?: never;
       };
       /** @description Too many devices waiting to be paired; try again after Retry-After. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  createDeviceOAuthClient: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The device's client, made by this call or an earlier one, with the device's secret as its own. */
+      200: {
+        headers: {
+          /** @description Always `no-store`, as on every answer of this route. */
+          "Cache-Control"?: "no-store";
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeviceOAuthClient"];
+        };
+      };
+      /** @description A missing or unknown secret; a token isn't taken here. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description This server has no OAuth set up, so it makes no clients; the device carries on with its secret. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The device isn't paired yet, so it has no owner, and gets no client until it has one. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Pocket ID couldn't make the client; try again after Retry-After. */
       503: {
         headers: {
           [name: string]: unknown;
@@ -5004,14 +5080,14 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description No login. */
+      /** @description No login; or, with an Authorization header, a token that doesn't check out. */
       401: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
-      /** @description Signed in, but not as an admin. */
+      /** @description Signed in, but not as an admin; or a token for a client that isn't Devi's. */
       403: {
         headers: {
           [name: string]: unknown;

@@ -4,11 +4,15 @@
 Only the providers call it, at BROKER_INTERNAL_URL: the broker's own on the compose network, by its container's name,
 and countdown's, which run on the host's network, on the broker's internal port (5001), published on the host's loopback
 only, which answers nothing but /internal. Every public name the broker is served on answers 404 for /internal, and it
-sends no CORS headers. Every route takes `Authorization: Bearer <INTERNAL_API_TOKEN>` (internalToken) and nothing else:
-401 `unauthorized` without it or with another, and 503 for every request while the broker has no token set, so an empty
-one is never the key. Every answer, a refusal or a 404 included, is `Cache-Control: no-store`. A route that answers a
-device's data says by its 404 `not_linked` that the device's owner hasn't linked the service, which a provider tells
-apart from a route that isn't there (a broker older than it, a 404 with no such error).
+sends no CORS headers. Every route takes a bearer and nothing else, one of two: `Authorization: Bearer
+<INTERNAL_API_TOKEN>` (internalToken), the one secret every provider shares, or a token from Pocket ID for the calling
+provider's own client (internalOAuth), which opens that provider's routes and no other's. 401 `unauthorized` without a
+bearer or with one that is neither: a Pocket ID token that doesn't check out for the internal API is one, a device's
+among them. 403 `forbidden` for a Pocket ID token that checks out but is another provider's. 503 `the internal API is
+off` while the broker has nothing set to check the bearer against (no INTERNAL_API_TOKEN, and no Pocket ID set up), so
+an empty token is never the key. Every answer, a refusal or a 404 included, is `Cache-Control: no-store`. A route that
+answers a device's data says by its 404 `not_linked` that the device's owner hasn't linked the service, which a provider
+tells apart from a route that isn't there (a broker older than it, a 404 with no such error).
 
 Each route is an Operation here, named by its operationId (`GET_NRK_TOKEN`), with its path builder
 (`GET_NRK_TOKEN.path(owner_id=owner)`) and the models of what it takes and answers; OPERATIONS has them all.
@@ -65,7 +69,12 @@ LIST_BIKES_MAP_POSITIONS = Operation(
     provider="bikes-map",
     request=None,
     request_required=False,
-    responses={200: models.InternalBikesMapPositions, 401: models.InternalError, 503: models.InternalError},
+    responses={
+        200: models.InternalBikesMapPositions,
+        401: models.InternalError,
+        403: models.InternalError,
+        503: models.InternalError,
+    },
 )
 
 
@@ -78,7 +87,12 @@ LIST_DEVELOPER_TARGETS = Operation(
     provider="developer",
     request=None,
     request_required=False,
-    responses={200: models.InternalDeveloperTargets, 401: models.InternalError, 503: models.InternalError},
+    responses={
+        200: models.InternalDeveloperTargets,
+        401: models.InternalError,
+        403: models.InternalError,
+        503: models.InternalError,
+    },
 )
 
 
@@ -91,7 +105,12 @@ LIST_PARCEL_TARGETS = Operation(
     provider="parcel",
     request=None,
     request_required=False,
-    responses={200: models.InternalParcelTargets, 401: models.InternalError, 503: models.InternalError},
+    responses={
+        200: models.InternalParcelTargets,
+        401: models.InternalError,
+        403: models.InternalError,
+        503: models.InternalError,
+    },
 )
 
 
@@ -104,7 +123,12 @@ LIST_GLOW_TARGETS = Operation(
     provider="glow",
     request=None,
     request_required=False,
-    responses={200: models.InternalGlowTargets, 401: models.InternalError, 503: models.InternalError},
+    responses={
+        200: models.InternalGlowTargets,
+        401: models.InternalError,
+        403: models.InternalError,
+        503: models.InternalError,
+    },
 )
 
 
@@ -117,7 +141,12 @@ LIST_NRK_TARGETS = Operation(
     provider="nrk",
     request=None,
     request_required=False,
-    responses={200: models.InternalNrkTargets, 401: models.InternalError, 503: models.InternalError},
+    responses={
+        200: models.InternalNrkTargets,
+        401: models.InternalError,
+        403: models.InternalError,
+        503: models.InternalError,
+    },
 )
 
 
@@ -134,6 +163,7 @@ GET_NRK_TOKEN = Operation(
         200: models.InternalNrkToken,
         400: models.InternalError,
         401: models.InternalError,
+        403: models.InternalError,
         404: models.InternalError,
         502: models.InternalError,
         503: models.InternalError,
@@ -150,7 +180,12 @@ LIST_MUSIC_TARGETS = Operation(
     provider="music",
     request=None,
     request_required=False,
-    responses={200: models.InternalMusicTargets, 401: models.InternalError, 503: models.InternalError},
+    responses={
+        200: models.InternalMusicTargets,
+        401: models.InternalError,
+        403: models.InternalError,
+        503: models.InternalError,
+    },
 )
 
 
@@ -167,6 +202,7 @@ GET_SPOTIFY_PROVIDER_TOKEN = Operation(
         200: models.InternalSpotifyToken,
         400: models.InternalError,
         401: models.InternalError,
+        403: models.InternalError,
         404: models.InternalError,
         502: models.InternalError,
         503: models.InternalError,

@@ -1,5 +1,6 @@
 // What tests/test_cpp.py builds against cpp/countdown_api and runs: it prints each request the canonical examples
-// describe, a line each (method, path, whether it takes the secret, then the body), for the test to read.
+// describe, a line each (method, path, whether it takes the device's bearer, then the body), for the test to read,
+// and then the one answer a device reads the JSON of, as its header writes it (`answer`, its name, then the JSON).
 #include <cstdio>
 #include <string>
 
@@ -58,5 +59,13 @@ int main() {
   line.uptime_ms = 5000000000;
   awkward.logs = {line};
   print(api::pollFrame(awkward));
+
+  // Asking for the device's OAuth client: no body, and always the secret.
+  print(api::createDeviceOAuthClient());
+
+  // device_oauth_client.json's answer, by its header's field.
+  api::DeviceOAuthClient client;
+  client.client_id = "screen-0a1b2c3d4e5f";
+  std::printf("answer DeviceOAuthClient %s\n", client.toJson().c_str());
   return 0;
 }
