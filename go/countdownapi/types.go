@@ -8,6 +8,7 @@ package countdownapi
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/oapi-codegen/runtime"
@@ -1377,13 +1378,14 @@ type BinCollection struct {
 	Fraction string `json:"fraction"`
 }
 
-// ClaudeMessage Claude's answer (sendClaudeMessage): Anthropic's own Message, as it came. Only what a reader needs is pinned here.
+// ClaudeMessage Claude's answer (sendClaudeMessage): Anthropic's own Message, as it came. Only what a reader needs is pinned here, and the rest of what Anthropic answers comes with it.
 type ClaudeMessage struct {
 	// Content The answer's blocks, as Anthropic's `content`.
 	Content []map[string]any `json:"content"`
 
 	// StopReason Why Claude stopped, as Anthropic's `stop_reason`.
-	StopReason *string `json:"stop_reason"`
+	StopReason           *string        `json:"stop_reason"`
+	AdditionalProperties map[string]any `json:"-"`
 }
 
 // ClaudeRequest What sendClaudeMessage takes: the parts of Anthropic's own Messages request that a touchscreen may set. What is in `messages`, `output_config` and `cache_control` is Anthropic's to say, and is passed on as it came.
@@ -3519,6 +3521,87 @@ type RetrySetupWizardJSONRequestBody = EmptyRequest
 
 // ConfirmTouchscreenRegistrationFormdataRequestBody defines body for ConfirmTouchscreenRegistration for application/x-www-form-urlencoded ContentType.
 type ConfirmTouchscreenRegistrationFormdataRequestBody = TouchscreenRegistration
+
+// Getter for additional properties for ClaudeMessage. Returns the specified
+// element and whether it was found
+func (a ClaudeMessage) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ClaudeMessage
+func (a *ClaudeMessage) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ClaudeMessage to handle AdditionalProperties
+func (a *ClaudeMessage) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["content"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Content)
+		if err != nil {
+			return fmt.Errorf("error reading 'content': %w", err)
+		}
+		delete(object, "content")
+	}
+
+	if raw, found := object["stop_reason"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.StopReason)
+		if err != nil {
+			return fmt.Errorf("error reading 'stop_reason': %w", err)
+		}
+		delete(object, "stop_reason")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ClaudeMessage to handle AdditionalProperties
+func (a ClaudeMessage) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Content != nil {
+		object["content"], err = runtime.JSONMarshal(a.Content)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'content': %w", err)
+		}
+	}
+
+	object["stop_reason"], err = runtime.JSONMarshal(a.StopReason)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'stop_reason': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
 
 // AsEpaperConfig returns the union data inside the ConfigResponse as a EpaperConfig
 func (t ConfigResponse) AsEpaperConfig() (EpaperConfig, error) {
