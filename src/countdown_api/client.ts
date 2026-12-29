@@ -465,6 +465,27 @@ export function issueTailscaleKey(
 }
 
 /**
+ * A message to Claude, for a touchscreen.
+ *
+ * `POST /api/devices/claude/v1/messages`, with the device's token (or, with none, its secret).
+ */
+export function sendClaudeMessage(
+  client: Client,
+  body: operations["sendClaudeMessage"]["requestBody"]["content"]["application/json"],
+  options: RequestOptions = {},
+): Promise<Result<operations["sendClaudeMessage"]["responses"][200]["content"]["application/json"]>> {
+  return request(client, {
+    ...options,
+    method: "POST",
+    path: "/api/devices/claude/v1/messages",
+    body,
+    secret: true,
+    token: true,
+    json: true,
+  });
+}
+
+/**
  * A Spotify sign-in a touchscreen hands to a phone, by a code to scan.
  *
  * `POST /api/devices/spotify/sign-ins`, with the device's token (or, with none, its secret).

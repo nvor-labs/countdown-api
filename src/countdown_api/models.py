@@ -346,6 +346,48 @@ class BinCollection(BaseModel):
     dates: list[date] = Field(description="The collection days ahead, earliest first, as local dates.")
 
 
+class ClaudeMessage(BaseModel):
+    """Claude's answer (sendClaudeMessage): Anthropic's own Message, as it came.
+
+    Only what a reader needs is pinned here, and the rest of what Anthropic answers comes with it.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    content: list[dict[str, Any]] = Field(description="The answer's blocks, as Anthropic's `content`.")
+    stop_reason: str | None = Field(description="Why Claude stopped, as Anthropic's `stop_reason`.")
+
+
+class ClaudeRequest(BaseModel):
+    """The ``ClaudeRequest`` object.
+
+    What sendClaudeMessage takes: the parts of Anthropic's own Messages request that a touchscreen may
+    set. What is in `messages`, `output_config` and `cache_control` is Anthropic's to say, and is passed
+    on as it came.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    model: Annotated[str, Field(min_length=1, max_length=64)] = Field(
+        description="The model's ID, one of those the server uses.",
+    )
+    max_tokens: Annotated[int, Field(ge=1, le=4096)] = Field(
+        description="The most Claude may write, its thinking included.",
+    )
+    system: Annotated[str, Field(max_length=32768)] | None = Field(default=None, description="The system prompt.")
+    messages: Annotated[list[dict[str, Any]], Field(min_length=1, max_length=200)] = Field(
+        description="The conversation so far, oldest first, as Anthropic's `messages`.",
+    )
+    output_config: dict[str, Any] | None = Field(
+        default=None,
+        description="Anthropic's `output_config`, such as the effort and the answer's JSON schema.",
+    )
+    cache_control: dict[str, Any] | None = Field(
+        default=None,
+        description="Anthropic's `cache_control`, for the prompt cache.",
+    )
+
+
 ClipDurationMs = Annotated[int, Field(ge=1, le=61000)]
 """A clip's length in whole milliseconds, as the touchscreen that recorded it measured it: at most 60
 s, with a second's allowance for a recorder that stops a little late.

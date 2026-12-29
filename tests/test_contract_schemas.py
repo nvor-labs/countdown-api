@@ -110,6 +110,7 @@ def test_the_routes_are_what_they_were() -> None:
         ("/api/devices/arrivals", "get"),
         ("/api/devices/bikes", "get"),
         ("/api/devices/bikes/map", "get"),
+        ("/api/devices/claude/v1/messages", "post"),
         ("/api/devices/clips", "get"),
         ("/api/devices/clips", "post"),
         ("/api/devices/clips/recipients", "get"),
