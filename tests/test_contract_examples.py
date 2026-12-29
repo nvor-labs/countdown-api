@@ -285,9 +285,11 @@ def test_a_kiosks_health_report_says_which_pi_it_is_and_its_node_on_the_tailnet(
     # The same Pi as the one that registered.
     assert report.serial == TOUCHSCREEN["registration"]["serial"]
     assert report.tailscale_node_id == "nExample4CNTRL"
-    # Neither is there from a kiosk from before them, or a Pi that couldn't read them.
+    assert report.tailscale_name == "the-max-mix-2.example.ts.net"
+    assert report.registry_device_id == "a1b2c3d4e5f6"
+    # None is there from a kiosk from before them, or a Pi that couldn't read them.
     older = check("KioskHealthReport", fixtures.load("kiosk_health.json")["report"])
-    assert (older.serial, older.tailscale_node_id) == (None, None)
+    assert (older.serial, older.tailscale_node_id, older.tailscale_name, older.registry_device_id) == (None,) * 4
 
 
 def test_a_kiosk_can_say_it_does_not_know() -> None:
@@ -311,6 +313,9 @@ def test_a_kiosk_can_say_it_does_not_know() -> None:
         pytest.param({"serial": "a1b2c3d4"}, id="half-a-serial"),
         # It goes in a path of Tailscale's API.
         pytest.param({"tailscale_node_id": "../keys/k1"}, id="a-path-for-a-node"),
+        pytest.param({"tailscale_name": "the-max-mix-2"}, id="a-name-without-its-tailnet"),
+        pytest.param({"tailscale_name": "-o ProxyCommand=x.example.ts.net"}, id="a-command-for-a-name"),
+        pytest.param({"registry_device_id": "a1b2"}, id="half-an-id"),
     ],
 )
 def test_a_health_report_the_contract_does_not_allow_is_refused(change: dict[str, Any]) -> None:

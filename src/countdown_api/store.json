@@ -4900,6 +4900,16 @@
           "type": "string",
           "pattern": "^[0-9A-Za-z]{1,64}$",
           "description": "Its node on the admin's tailnet, by the id Tailscale's API takes; left out while it has none. The broker takes the node off the tailnet once the kiosk has been set up again as another."
+        },
+        "tailscale_name": {
+          "type": "string",
+          "maxLength": 253,
+          "pattern": "^[0-9a-z-]{1,63}(\\.[0-9a-z-]{1,63})+$",
+          "description": "Its node's full name on the admin's tailnet, which is its address there too, such as the-max-mix-2.example.ts.net; left out while it has none."
+        },
+        "registry_device_id": {
+          "$ref": "#/$defs/DeviceId",
+          "description": "Its id on the production broker, which keeps its update channel, whichever broker it reports to; left out until it has registered there."
         }
       },
       "required": ["version", "update_failure"]
