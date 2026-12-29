@@ -472,6 +472,19 @@ def test_a_touchscreen_joins_the_admins_tailnet_with_a_short_lived_key() -> None
     assert set(TOUCHSCREEN["tailscale_key"]) == {"key", "expires_in"}
 
 
+def test_a_touchscreen_asks_claude_through_the_server_with_no_key_of_its_own() -> None:
+    asked = check("ClaudeRequest", TOUCHSCREEN["claude_request"])
+    assert asked.max_tokens <= 4096
+    # Only what the contract names is passed on: no tools, no streaming.
+    for more in ({"tools": []}, {"stream": True}):
+        with pytest.raises(ValidationError):
+            models.ClaudeRequest.model_validate(TOUCHSCREEN["claude_request"] | more)
+    # The answer is Anthropic's own, with more in it than the contract pins.
+    answer = check("ClaudeMessage", TOUCHSCREEN["claude_message"])
+    assert answer.content[0]["type"] == "text"
+    assert answer.stop_reason == "end_turn"
+
+
 def test_a_touchscreens_people_sign_in_to_spotify_on_their_phones() -> None:
     asked = check("SpotifySignInRequest", TOUCHSCREEN["spotify_sign_in_request"])
     sign_in = check("SpotifySignIn", TOUCHSCREEN["spotify_sign_in"])

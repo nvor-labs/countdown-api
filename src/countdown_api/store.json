@@ -1729,6 +1729,74 @@
         "x-examples": ["touchscreen.json"]
       }
     },
+    "/api/devices/claude/v1/messages": {
+      "post": {
+        "operationId": "sendClaudeMessage",
+        "summary": "A message to Claude, for a touchscreen.",
+        "description": "Passes a touchscreen's request on to Claude's Messages API (POST /v1/messages) with the server's own API key, which never reaches a device, and answers what Claude answered. Claude guides a touchscreen's first setup this way. The path ends as Anthropic's own does, so a touchscreen's service can use Anthropic's SDK with `/api/devices/claude` on this server as its base URL and the device's bearer as its token. Only what ClaudeRequest has is passed on: no tools and no streaming. A touchscreen nobody owns yet may ask too, as its setup starts before it has an owner, but all of those share one small allowance. It is never answered to a web page on another origin (no CORS headers): the touchscreen's own service asks, not its page. Neither the request nor the answer is kept or logged.",
+        "security": [
+          {
+            "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/$defs/ClaudeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Claude's answer.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`.",
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/$defs/ClaudeMessage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A body that isn't a ClaudeRequest, or a model the server doesn't use."
+          },
+          "401": {
+            "description": "A missing or unknown secret."
+          },
+          "409": {
+            "description": "The device isn't a touchscreen."
+          },
+          "413": {
+            "description": "The request is larger than the server passes on (256 KiB)."
+          },
+          "429": {
+            "description": "The touchscreen, or all those nobody owns yet together, asked as often as they may for now; Retry-After says when to ask again."
+          },
+          "502": {
+            "description": "Claude couldn't be reached, or didn't take the request."
+          },
+          "503": {
+            "description": "This server has no Claude API key."
+          }
+        },
+        "x-examples": ["touchscreen.json"]
+      }
+    },
     "/api/devices/spotify/sign-ins": {
       "post": {
         "operationId": "createSpotifySignIn",
@@ -6435,6 +6503,66 @@
         }
       },
       "required": ["key", "expires_in"]
+    },
+    "ClaudeRequest": {
+      "description": "What sendClaudeMessage takes: the parts of Anthropic's own Messages request that a touchscreen may set. What is in `messages`, `output_config` and `cache_control` is Anthropic's to say, and is passed on as it came.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The model's ID, one of those the server uses."
+        },
+        "max_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "description": "The most Claude may write, its thinking included."
+        },
+        "system": {
+          "type": "string",
+          "maxLength": 32768,
+          "description": "The system prompt."
+        },
+        "messages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "type": "object"
+          },
+          "description": "The conversation so far, oldest first, as Anthropic's `messages`."
+        },
+        "output_config": {
+          "type": "object",
+          "description": "Anthropic's `output_config`, such as the effort and the answer's JSON schema."
+        },
+        "cache_control": {
+          "type": "object",
+          "description": "Anthropic's `cache_control`, for the prompt cache."
+        }
+      },
+      "required": ["model", "max_tokens", "messages"]
+    },
+    "ClaudeMessage": {
+      "description": "Claude's answer (sendClaudeMessage): Anthropic's own Message, as it came. Only what a reader needs is pinned here.",
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "The answer's blocks, as Anthropic's `content`."
+        },
+        "stop_reason": {
+          "type": ["string", "null"],
+          "description": "Why Claude stopped, as Anthropic's `stop_reason`."
+        }
+      },
+      "required": ["content", "stop_reason"]
     },
     "SpotifySignInId": {
       "type": "string",

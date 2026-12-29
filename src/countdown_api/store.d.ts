@@ -330,6 +330,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/devices/claude/v1/messages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * A message to Claude, for a touchscreen.
+     * @description Passes a touchscreen's request on to Claude's Messages API (POST /v1/messages) with the server's own API key, which never reaches a device, and answers what Claude answered. Claude guides a touchscreen's first setup this way. The path ends as Anthropic's own does, so a touchscreen's service can use Anthropic's SDK with `/api/devices/claude` on this server as its base URL and the device's bearer as its token. Only what ClaudeRequest has is passed on: no tools and no streaming. A touchscreen nobody owns yet may ask too, as its setup starts before it has an owner, but all of those share one small allowance. It is never answered to a web page on another origin (no CORS headers): the touchscreen's own service asks, not its page. Neither the request nor the answer is kept or logged.
+     */
+    post: operations["sendClaudeMessage"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/devices/spotify/sign-ins": {
     parameters: {
       query?: never;
@@ -1968,6 +1988,28 @@ export interface components {
       /** @description The seconds the key can still be used for. */
       expires_in: number;
     };
+    /** @description What sendClaudeMessage takes: the parts of Anthropic's own Messages request that a touchscreen may set. What is in `messages`, `output_config` and `cache_control` is Anthropic's to say, and is passed on as it came. */
+    ClaudeRequest: {
+      /** @description The model's ID, one of those the server uses. */
+      model: string;
+      /** @description The most Claude may write, its thinking included. */
+      max_tokens: number;
+      /** @description The system prompt. */
+      system?: string;
+      /** @description The conversation so far, oldest first, as Anthropic's `messages`. */
+      messages: Record<string, never>[];
+      /** @description Anthropic's `output_config`, such as the effort and the answer's JSON schema. */
+      output_config?: Record<string, never>;
+      /** @description Anthropic's `cache_control`, for the prompt cache. */
+      cache_control?: Record<string, never>;
+    };
+    /** @description Claude's answer (sendClaudeMessage): Anthropic's own Message, as it came. Only what a reader needs is pinned here. */
+    ClaudeMessage: {
+      /** @description The answer's blocks, as Anthropic's `content`. */
+      content: Record<string, never>[];
+      /** @description Why Claude stopped, as Anthropic's `stop_reason`. */
+      stop_reason: string | null;
+    };
     /** @description A Spotify sign-in's id, 32 hex digits, opened as a link and sent to Spotify as its state. */
     SpotifySignInId: string;
     /** @description What createSpotifySignIn takes: what the phone asks Spotify for on the touchscreen's behalf. Nothing of it is secret. */
@@ -3005,6 +3047,8 @@ export type SpotifyAccessToken = components["schemas"]["SpotifyAccessToken"];
 export type SoloistKeyStatus = components["schemas"]["SoloistKeyStatus"];
 export type SoloistApiKey = components["schemas"]["SoloistApiKey"];
 export type TailscaleKey = components["schemas"]["TailscaleKey"];
+export type ClaudeRequest = components["schemas"]["ClaudeRequest"];
+export type ClaudeMessage = components["schemas"]["ClaudeMessage"];
 export type SpotifySignInId = components["schemas"]["SpotifySignInId"];
 export type SpotifySignInRequest = components["schemas"]["SpotifySignInRequest"];
 export type SpotifySignIn = components["schemas"]["SpotifySignIn"];
@@ -4037,6 +4081,81 @@ export interface operations {
         content?: never;
       };
       /** @description This server makes no Tailscale keys. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  sendClaudeMessage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ClaudeRequest"];
+      };
+    };
+    responses: {
+      /** @description Claude's answer. */
+      200: {
+        headers: {
+          /** @description Always `no-store`. */
+          "Cache-Control"?: "no-store";
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClaudeMessage"];
+        };
+      };
+      /** @description A body that isn't a ClaudeRequest, or a model the server doesn't use. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description A missing or unknown secret. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The device isn't a touchscreen. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The request is larger than the server passes on (256 KiB). */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The touchscreen, or all those nobody owns yet together, asked as often as they may for now; Retry-After says when to ask again. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Claude couldn't be reached, or didn't take the request. */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description This server has no Claude API key. */
       503: {
         headers: {
           [name: string]: unknown;
