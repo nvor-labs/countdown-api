@@ -1377,6 +1377,36 @@ type BinCollection struct {
 	Fraction string `json:"fraction"`
 }
 
+// ClaudeMessage Claude's answer (sendClaudeMessage): Anthropic's own Message, as it came. Only what a reader needs is pinned here.
+type ClaudeMessage struct {
+	// Content The answer's blocks, as Anthropic's `content`.
+	Content []map[string]any `json:"content"`
+
+	// StopReason Why Claude stopped, as Anthropic's `stop_reason`.
+	StopReason *string `json:"stop_reason"`
+}
+
+// ClaudeRequest What sendClaudeMessage takes: the parts of Anthropic's own Messages request that a touchscreen may set. What is in `messages`, `output_config` and `cache_control` is Anthropic's to say, and is passed on as it came.
+type ClaudeRequest struct {
+	// CacheControl Anthropic's `cache_control`, for the prompt cache.
+	CacheControl *map[string]any `json:"cache_control,omitempty"`
+
+	// MaxTokens The most Claude may write, its thinking included.
+	MaxTokens int `json:"max_tokens"`
+
+	// Messages The conversation so far, oldest first, as Anthropic's `messages`.
+	Messages []map[string]any `json:"messages"`
+
+	// Model The model's ID, one of those the server uses.
+	Model string `json:"model"`
+
+	// OutputConfig Anthropic's `output_config`, such as the effort and the answer's JSON schema.
+	OutputConfig *map[string]any `json:"output_config,omitempty"`
+
+	// System The system prompt.
+	System *string `json:"system,omitempty"`
+}
+
 // Clip A clip in a touchscreen's inbox (ClipInbox).
 type Clip struct {
 	// DurationMs A clip's length in whole milliseconds, as the touchscreen that recorded it measured it: at most 60 s, with a second's allowance for a recorder that stops a little late.
@@ -3424,6 +3454,9 @@ type SpotifySignInCallbackPageParams struct {
 
 // SetTouchscreenUpdateChannelJSONRequestBody defines body for SetTouchscreenUpdateChannel for application/json ContentType.
 type SetTouchscreenUpdateChannelJSONRequestBody = UpdateChannelChange
+
+// SendClaudeMessageJSONRequestBody defines body for SendClaudeMessage for application/json ContentType.
+type SendClaudeMessageJSONRequestBody = ClaudeRequest
 
 // SendClipMultipartRequestBody defines body for SendClip for multipart/form-data ContentType.
 type SendClipMultipartRequestBody = ClipUpload
