@@ -3726,7 +3726,7 @@
     }
   },
   "internal": {
-    "description": "Only the providers call it, at BROKER_INTERNAL_URL: the broker's own on the compose network, by its container's name, and countdown's, which run on the host's network, on the broker's internal port (5001), published on the host's loopback only, which answers nothing but /internal. Every public name the broker is served on answers 404 for /internal, and it sends no CORS headers. Every route takes a bearer and nothing else, one of two: `Authorization: Bearer <INTERNAL_API_TOKEN>` (internalToken), the one secret every provider shares, or a token from Pocket ID for the calling provider's own client (internalOAuth), which opens that provider's routes and no other's. 401 `unauthorized` without a bearer or with one that is neither, and 503 while the broker has nothing set to check the bearer against, so an empty one is never the key. Every answer, a refusal or a 404 included, is `Cache-Control: no-store`. A route that answers a device's data says by its 404 `not_linked` that the device's owner hasn't linked the service, which a provider tells apart from a route that isn't there (a broker older than it, a 404 with no such error).",
+    "description": "Only the providers call it, at BROKER_INTERNAL_URL: the broker's own on the compose network, by its container's name, and countdown's, which run on the host's network, on the broker's internal port (5001), published on the host's loopback only, which answers nothing but /internal. Every public name the broker is served on answers 404 for /internal, and it sends no CORS headers. Every route takes a bearer and nothing else, one of two: `Authorization: Bearer <INTERNAL_API_TOKEN>` (internalToken), the one secret every provider shares, or a token from Pocket ID for the calling provider's own client (internalOAuth), which opens that provider's routes and no other's. 401 `unauthorized` without a bearer or with one that is neither: a Pocket ID token that doesn't check out for the internal API is one, a device's among them. 403 `forbidden` for a Pocket ID token that checks out but is another provider's. 503 `the internal API is off` while the broker has nothing set to check the bearer against (no INTERNAL_API_TOKEN, and no Pocket ID set up), so an empty token is never the key. Every answer, a refusal or a 404 included, is `Cache-Control: no-store`. A route that answers a device's data says by its 404 `not_linked` that the device's owner hasn't linked the service, which a provider tells apart from a route that isn't there (a broker older than it, a 404 with no such error).",
     "securitySchemes": {
       "internalToken": {
         "type": "http",
@@ -3737,7 +3737,7 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT",
-        "description": "An access token from Pocket ID for the calling provider's own OAuth client, as Authorization: Bearer <token>. The provider asks Pocket ID's token endpoint for one with the `client_credentials` grant and the internal API's audience as `resource`; it is a JWT that lasts about an hour. The broker checks its signature, issuer, audience and expiry, and that its client is the one set for the provider whose route it is (the route's `x-provider`): a token for another provider's client, or for a device's, is refused. The login's headers prove nothing here either."
+        "description": "An access token from Pocket ID for the calling provider's own OAuth client, as Authorization: Bearer <token>. The provider asks Pocket ID's token endpoint for one with the `client_credentials` grant and the internal API's audience as `resource`; it is a JWT that lasts about an hour. The broker checks its signature, issuer, audience and expiry: one that fails any of them is a 401 `unauthorized`, and so is a device's token, whose audience is the devices' API. One that checks out has to be for the client set for the provider whose route it is (the route's `x-provider`): another provider's is a 403 `forbidden`. The login's headers prove nothing here either."
       }
     },
     "paths": {
@@ -3776,7 +3776,17 @@
               }
             },
             "401": {
-              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "description": "`unauthorized`: no Authorization, or a bearer that is neither INTERNAL_API_TOKEN nor a token from Pocket ID that checks out for the internal API (its signature, issuer, audience and expiry). A device's token is a 401 too, not a 403: its audience is the devices' API.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "`forbidden`: a token from Pocket ID that checks out for the internal API, but whose client isn't the one set for the provider whose route this is: another provider's token.",
               "content": {
                 "application/json": {
                   "schema": {
@@ -3786,7 +3796,7 @@
               }
             },
             "503": {
-              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "description": "`the internal API is off`: the broker has nothing set to check the bearer against (no INTERNAL_API_TOKEN, and no Pocket ID set up).",
               "content": {
                 "application/json": {
                   "schema": {
@@ -3834,7 +3844,17 @@
               }
             },
             "401": {
-              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "description": "`unauthorized`: no Authorization, or a bearer that is neither INTERNAL_API_TOKEN nor a token from Pocket ID that checks out for the internal API (its signature, issuer, audience and expiry). A device's token is a 401 too, not a 403: its audience is the devices' API.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "`forbidden`: a token from Pocket ID that checks out for the internal API, but whose client isn't the one set for the provider whose route this is: another provider's token.",
               "content": {
                 "application/json": {
                   "schema": {
@@ -3844,7 +3864,7 @@
               }
             },
             "503": {
-              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "description": "`the internal API is off`: the broker has nothing set to check the bearer against (no INTERNAL_API_TOKEN, and no Pocket ID set up).",
               "content": {
                 "application/json": {
                   "schema": {
@@ -3892,7 +3912,17 @@
               }
             },
             "401": {
-              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "description": "`unauthorized`: no Authorization, or a bearer that is neither INTERNAL_API_TOKEN nor a token from Pocket ID that checks out for the internal API (its signature, issuer, audience and expiry). A device's token is a 401 too, not a 403: its audience is the devices' API.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "`forbidden`: a token from Pocket ID that checks out for the internal API, but whose client isn't the one set for the provider whose route this is: another provider's token.",
               "content": {
                 "application/json": {
                   "schema": {
@@ -3902,7 +3932,7 @@
               }
             },
             "503": {
-              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "description": "`the internal API is off`: the broker has nothing set to check the bearer against (no INTERNAL_API_TOKEN, and no Pocket ID set up).",
               "content": {
                 "application/json": {
                   "schema": {
@@ -3950,7 +3980,17 @@
               }
             },
             "401": {
-              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "description": "`unauthorized`: no Authorization, or a bearer that is neither INTERNAL_API_TOKEN nor a token from Pocket ID that checks out for the internal API (its signature, issuer, audience and expiry). A device's token is a 401 too, not a 403: its audience is the devices' API.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "`forbidden`: a token from Pocket ID that checks out for the internal API, but whose client isn't the one set for the provider whose route this is: another provider's token.",
               "content": {
                 "application/json": {
                   "schema": {
@@ -3960,7 +4000,7 @@
               }
             },
             "503": {
-              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "description": "`the internal API is off`: the broker has nothing set to check the bearer against (no INTERNAL_API_TOKEN, and no Pocket ID set up).",
               "content": {
                 "application/json": {
                   "schema": {
@@ -4008,7 +4048,17 @@
               }
             },
             "401": {
-              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "description": "`unauthorized`: no Authorization, or a bearer that is neither INTERNAL_API_TOKEN nor a token from Pocket ID that checks out for the internal API (its signature, issuer, audience and expiry). A device's token is a 401 too, not a 403: its audience is the devices' API.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "`forbidden`: a token from Pocket ID that checks out for the internal API, but whose client isn't the one set for the provider whose route this is: another provider's token.",
               "content": {
                 "application/json": {
                   "schema": {
@@ -4018,7 +4068,7 @@
               }
             },
             "503": {
-              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "description": "`the internal API is off`: the broker has nothing set to check the bearer against (no INTERNAL_API_TOKEN, and no Pocket ID set up).",
               "content": {
                 "application/json": {
                   "schema": {
@@ -4099,7 +4149,17 @@
               }
             },
             "401": {
-              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "description": "`unauthorized`: no Authorization, or a bearer that is neither INTERNAL_API_TOKEN nor a token from Pocket ID that checks out for the internal API (its signature, issuer, audience and expiry). A device's token is a 401 too, not a 403: its audience is the devices' API.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "`forbidden`: a token from Pocket ID that checks out for the internal API, but whose client isn't the one set for the provider whose route this is: another provider's token.",
               "content": {
                 "application/json": {
                   "schema": {
@@ -4129,7 +4189,7 @@
               }
             },
             "503": {
-              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "description": "`the internal API is off`: the broker has nothing set to check the bearer against (no INTERNAL_API_TOKEN, and no Pocket ID set up).",
               "content": {
                 "application/json": {
                   "schema": {
@@ -4177,7 +4237,17 @@
               }
             },
             "401": {
-              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "description": "`unauthorized`: no Authorization, or a bearer that is neither INTERNAL_API_TOKEN nor a token from Pocket ID that checks out for the internal API (its signature, issuer, audience and expiry). A device's token is a 401 too, not a 403: its audience is the devices' API.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "`forbidden`: a token from Pocket ID that checks out for the internal API, but whose client isn't the one set for the provider whose route this is: another provider's token.",
               "content": {
                 "application/json": {
                   "schema": {
@@ -4187,7 +4257,7 @@
               }
             },
             "503": {
-              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "description": "`the internal API is off`: the broker has nothing set to check the bearer against (no INTERNAL_API_TOKEN, and no Pocket ID set up).",
               "content": {
                 "application/json": {
                   "schema": {
@@ -4266,7 +4336,17 @@
               }
             },
             "401": {
-              "description": "`unauthorized`: no Authorization, or a token that isn't the broker's.",
+              "description": "`unauthorized`: no Authorization, or a bearer that is neither INTERNAL_API_TOKEN nor a token from Pocket ID that checks out for the internal API (its signature, issuer, audience and expiry). A device's token is a 401 too, not a 403: its audience is the devices' API.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/$defs/InternalError"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "`forbidden`: a token from Pocket ID that checks out for the internal API, but whose client isn't the one set for the provider whose route this is: another provider's token.",
               "content": {
                 "application/json": {
                   "schema": {
@@ -4296,7 +4376,7 @@
               }
             },
             "503": {
-              "description": "`the internal API is off`: the broker has no INTERNAL_API_TOKEN set.",
+              "description": "`the internal API is off`: the broker has nothing set to check the bearer against (no INTERNAL_API_TOKEN, and no Pocket ID set up).",
               "content": {
                 "application/json": {
                   "schema": {
@@ -8356,7 +8436,7 @@
       "description": "A clip's WebM file, its own bytes as they were sent (getClipMedia)."
     },
     "InternalError": {
-      "description": "What the internal API answers with a refusal: what went wrong, as a code for the provider to act on (`unauthorized`, `not_linked`, `not_configured`, `bad_request`, `nrk_unavailable`, `spotify_unavailable`), or, for a music route's 400, a sentence saying which field is wrong. Each route's responses say which it answers. Never a token, a key or anything the request sent.",
+      "description": "What the internal API answers with a refusal: what went wrong, as a code for the provider to act on (`unauthorized`, `forbidden`, `not_linked`, `not_configured`, `bad_request`, `nrk_unavailable`, `spotify_unavailable`), or, for a music route's 400, a sentence saying which field is wrong. Each route's responses say which it answers. Never a token, a key or anything the request sent.",
       "type": "object",
       "properties": {
         "error": {

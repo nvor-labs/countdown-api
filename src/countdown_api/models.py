@@ -1884,7 +1884,7 @@ class InternalError(BaseModel):
     """The ``InternalError`` object.
 
     What the internal API answers with a refusal: what went wrong, as a code for the provider to act on
-    (`unauthorized`, `not_linked`, `not_configured`, `bad_request`, `nrk_unavailable`,
+    (`unauthorized`, `forbidden`, `not_linked`, `not_configured`, `bad_request`, `nrk_unavailable`,
     `spotify_unavailable`), or, for a music route's 400, a sentence saying which field is wrong. Each
     route's responses say which it answers. Never a token, a key or anything the request sent.
     """
