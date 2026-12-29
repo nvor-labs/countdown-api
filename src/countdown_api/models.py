@@ -2173,6 +2173,19 @@ class KioskHealthReport(BaseModel):
             "takes the node off the tailnet once the kiosk has been set up again as another."
         ),
     )
+    tailscale_name: Annotated[str, Field(max_length=253, pattern="^[0-9a-z-]{1,63}(\\.[0-9a-z-]{1,63})+$")] | None = (
+        Field(
+            default=None,
+            description=(
+                "Its node's full name on the admin's tailnet, such as the-max-mix-2.example.ts.net, which is its address "
+                "there too; left out while it has none."
+            ),
+        )
+    )
+    registry_device_id: DeviceId | None = Field(
+        default=None,
+        description="A device's id, 12 hex digits (six random bytes), as the broker registered it.",
+    )
 
 
 MinuteOfDay = Annotated[int, Field(ge=0, le=1439)]

@@ -1414,6 +1414,10 @@ export interface components {
       serial?: components["schemas"]["PiSerial"];
       /** @description Its node on the admin's tailnet, by the id Tailscale's API takes; left out while it has none. The broker takes the node off the tailnet once the kiosk has been set up again as another. */
       tailscale_node_id?: string;
+      /** @description Its node's full name on the admin's tailnet, such as the-max-mix-2.example.ts.net, which is its address there too; left out while it has none. */
+      tailscale_name?: string;
+      /** @description Its id on the production broker, which keeps its update channel, whichever broker it reports to; left out until it has registered there. */
+      registry_device_id?: components["schemas"]["DeviceId"];
     };
     /** @description What a touchscreen kiosk is doing now, as its debug console's status shows it. Never what plays: only whether something does. */
     KioskStatus: {

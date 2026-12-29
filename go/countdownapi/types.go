@@ -2003,11 +2003,17 @@ type KioskHealthReport struct {
 	// Errors What the kiosk's app and services logged as a warning or worse since the last report the broker took, oldest first; at most this many, the newest.
 	Errors *[]KioskLogLine `json:"errors,omitempty"`
 
+	// RegistryDeviceID Its id on the production broker, which keeps its update channel, whichever broker it reports to; left out until it has registered there.
+	RegistryDeviceID *DeviceID `json:"registry_device_id,omitempty"`
+
 	// Serial Which Pi it is, as it registers with it; left out when it can't read it.
 	Serial *PiSerial `json:"serial,omitempty"`
 
 	// Status What a touchscreen kiosk is doing now, as its debug console's status shows it. Never what plays: only whether something does.
 	Status *KioskStatus `json:"status,omitempty"`
+
+	// TailscaleName Its node's full name on the admin's tailnet, such as the-max-mix-2.example.ts.net, which is its address there too; left out while it has none.
+	TailscaleName *string `json:"tailscale_name,omitempty"`
 
 	// TailscaleNodeID Its node on the admin's tailnet, by the id Tailscale's API takes; left out while it has none. The broker takes the node off the tailnet once the kiosk has been set up again as another.
 	TailscaleNodeID *string `json:"tailscale_node_id,omitempty"`
