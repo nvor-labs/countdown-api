@@ -122,6 +122,7 @@ def test_the_routes_are_what_they_were() -> None:
         ("/api/devices/feed", "get"),
         ("/api/devices/health", "post"),
         ("/api/devices/notices", "get"),
+        ("/api/devices/oauth-client", "post"),
         ("/api/devices/podcasts", "get"),
         ("/api/devices/podcasts/{podcast_id}/episodes/{episode_id}", "get"),
         ("/api/devices/podcasts/{podcast_id}/episodes/{episode_id}/progress", "put"),
@@ -159,6 +160,31 @@ def test_the_routes_are_what_they_were() -> None:
         ("/spotify/sign-in", "get"),
         ("/spotify/sign-in/callback", "get"),
     ]
+
+
+def test_a_device_proves_which_it_is_with_its_secret_or_a_token_for_its_own_client() -> None:
+    schemes = contract()["securitySchemes"]
+    assert set(schemes) == {"deviceSecret", "deviceOAuth"}
+    for scheme in schemes.values():
+        assert (scheme["type"], scheme["scheme"]) == ("http", "bearer")
+    # A token is a JWT; the secret is whatever the device made up.
+    assert schemes["deviceOAuth"]["bearerFormat"] == "JWT"
+    assert "bearerFormat" not in schemes["deviceSecret"]
+    behind = {route["operationId"]: route["security"] for route in OPERATIONS.values() if route.get("security")}
+    # Every route a device proves itself on takes either, but the one its client is made on: the client's secret is
+    # the secret that request carries, so a token is no use there.
+    either = [{"deviceSecret": []}, {"deviceOAuth": []}]
+    assert behind.pop("createDeviceOAuthClient") == [{"deviceSecret": []}]
+    assert behind
+    assert all(security == either for security in behind.values()), behind
+    # Registering takes neither: it is where the secret comes from, and it is as it was.
+    registration = DEFS["DeviceRegistration"]
+    assert "security" not in OPERATIONS["/api/devices/register", "post"]
+    assert "secret" in registration["required"]
+    assert "pairing_token" not in registration["properties"]
+    # Nor does an admin's route, though one also takes Devi's token: that is no device's bearer, so its description
+    # says so, and no device's client sends anything there.
+    assert "security" not in OPERATIONS["/api/admin/devices/{device_id}/update-channel", "put"]
 
 
 def test_every_key_is_in_keys_py_with_its_ttl() -> None:
@@ -349,12 +375,16 @@ def test_the_owners_are_who_writes_each_key_today() -> None:
 
 
 @pytest.mark.parametrize(("path", "method"), sorted(INTERNAL_OPERATIONS))
-def test_each_internal_route_is_its_providers_behind_the_internal_token(path: str, method: str) -> None:
+def test_each_internal_route_is_its_providers_behind_either_internal_bearer(path: str, method: str) -> None:
     operation = INTERNAL_OPERATIONS[path, method]
     assert method in {"get", "post", "delete"}
     assert path.startswith(f"{internal.PATH_PREFIX}/{operation['x-provider']}/")
-    assert operation["security"] == [{"internalToken": []}]
-    assert set(INTERNAL["securitySchemes"]) == {"internalToken"}
+    # The token every provider shares, or one from Pocket ID for the provider's own client.
+    assert operation["security"] == [{"internalToken": []}, {"internalOAuth": []}]
+    assert list(INTERNAL["securitySchemes"]) == ["internalToken", "internalOAuth"]
+    for scheme in INTERNAL["securitySchemes"].values():
+        assert (scheme["type"], scheme["scheme"]) == ("http", "bearer")
+    assert INTERNAL["securitySchemes"]["internalOAuth"]["bearerFormat"] == "JWT"
     refs = _refs(operation)
     assert all(ref.removeprefix("#/$defs/") in DEFS for ref in refs), refs
     # Only the internal API's own schemas, and the store's it answers in (a device id, a show's id, the top lists).

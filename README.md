@@ -85,6 +85,7 @@ its SHA1 (what `EVALSHA` calls it by) is the same everywhere.
 | route | takes | answers | what it is |
 | --- | --- | --- | --- |
 | `POST /api/devices/register` | `DeviceRegistration` | `DeviceRegistered` (201 new, 200 again) | a device's identity, from a secret it keeps, and its size; an e-paper screen's also says its frame format, and a touchscreen's which Pi it is |
+| `POST /api/devices/oauth-client` | | `DeviceOAuthClient`; 401, 404 with no OAuth set up, 409 until it's paired, 503 with `Retry-After` | the device's own OAuth client in Pocket ID, which the server makes once the device has an owner, in the request that asks, with the device's secret as the client's; asked with the secret alone, and answered the same client every time after; `Cache-Control: no-store` |
 | `POST /api/frame` | `FrameReport`, `If-None-Match` | the frame's bytes with its `ETag` (200), or 304, 404, 409; `Retry-After` | an e-paper screen's poll for its frame, in a loop, sleeping `Retry-After` between; its body is what it measured and logged since the last |
 | `POST /api/devices/health` | `KioskHealthReport` | 204; 403 until it's paired, 409 for an e-paper screen | a touchscreen kiosk's report, every 15 minutes or so and soon after its status changes: the version it runs, its status, its Pi's vitals, the errors it logged since the last, and a failed nightly update it hasn't reported yet with that update's logs; the server keeps the latest status and vitals, records the ping (`kiosk_up`) and the numbers in VictoriaMetrics and forwards the logs to VictoriaLogs |
 | `GET /api/devices/config` | | `ConfigResponse`, its version as `ETag` | the device's config: for an e-paper screen, the pairing value (`pairing_code` set) until it's paired |
@@ -134,13 +135,19 @@ its SHA1 (what `EVALSHA` calls it by) is the same everywhere.
 | `GET /spotify/sign-in/callback` | `state`, `code` or `error` | a page | on the settings site, with no login: Spotify's redirect address for those sign-ins, which keeps Spotify's answer for the touchscreen |
 | `GET /account/parcel` | | a page | on the settings site, behind the login: where the person finds their Parcel API key and pastes it, for a device to send a phone to while its owner's account has none |
 | `GET /api/admin/devices` | | `AdminDevices` | for an admin: every touchscreen, paired or not (one that registered itself and no one has paired too), with its name if any, when it was last seen if the server knows, and its update channel |
-| `PUT /api/admin/devices/{device_id}/update-channel` | `UpdateChannelChange` | `AdminTouchscreen`; 400, 401, 403, 404, 409 | for an admin: move a touchscreen to the `stable` or `beta` update channel (`UpdateChannel`), which its config's `update_channel` answers from then on, for its updater; every touchscreen starts on `stable` |
+| `PUT /api/admin/devices/{device_id}/update-channel` | `UpdateChannelChange` | `AdminTouchscreen`; 400, 401, 403, 404, 409 | for an admin: move a touchscreen to the `stable` or `beta` update channel (`UpdateChannel`), which its config's `update_channel` answers from then on, for its updater; every touchscreen starts on `stable`; Devi does the same with its token from Pocket ID |
 
-All but the registrations, the backgrounds, the admin routes and the phone wizard's take the device's secret as `Authorization: Bearer <secret>`
-(`securitySchemes.deviceSecret`);
+All but the registrations, the backgrounds, the admin routes and the phone wizard's take the device's bearer, one of two:
+a short-lived token from Pocket ID for the device's own OAuth client (`securitySchemes.deviceOAuth`, a JWT), or the
+secret it registered with (`securitySchemes.deviceSecret`), each as `Authorization: Bearer`.
+A device gets its client from `POST /api/devices/oauth-client` once someone owns it, the one route that takes the
+secret alone: the client's secret is the secret that request carries, which the server never keeps. From then on it asks
+Pocket ID for a token (`client_credentials`, with its client's ID, its secret and the API's address as `resource`) and
+sends that; a device with no client yet, or on a server with no OAuth set up, sends its secret.
 `/register` takes the person's login instead, on the settings site rather than the devices' API.
 The admin routes (`/api/admin/...`) take the login of a person the server counts as an admin, on the settings site; anyone
-else signed in is a 403.
+else signed in is a 403. Setting a touchscreen's update channel also takes Devi's token from Pocket ID as the bearer,
+for Devi's own client.
 The phone wizard's routes (`/device/{device_id}/setup/...`) take the login of the touchscreen's owner, on the settings
 site, where the-max-mix's wizard bundle is served and calls them same-origin; their POSTs are JSON from that site only.
 They are here, unlike a page's own form posts, because the page that calls them is another repository's, and several
@@ -150,26 +157,28 @@ ones for the device their `device_id` query names. Both searches answer the same
 `name`, `subtitle`, `indent`) with a `value` that is what picking it saves, in the config's own shape.
 The routes are an OpenAPI 3.1 paths object in `store.yaml` (its `paths`), so `store.d.ts` types each route as well as
 its schemas (`paths["/api/devices/config"]["get"]`, `operations["getConfig"]`), and the reference lists them.
-`touchscreen.json`, `config_store.json`, `device_panels.json`, `frame_poll.json`, `kiosk_health.json`, `clips.json` and `admin_devices.json` are their examples.
+`touchscreen.json`, `config_store.json`, `device_panels.json`, `frame_poll.json`, `kiosk_health.json`, `clips.json`, `device_oauth_client.json` and `admin_devices.json` are their examples.
 The clips routes answer 503 while the server has no Matrix application service set up, which is where it keeps
 the clips.
 
 For TypeScript, `client.ts` has a function per route, named by its `operationId`, so a caller never writes a path:
 `getConfig(client)`, `putConfig(client, config, { headers: { "If-Match": etag } })` and so on for the devices' API
-(each answers `{ data, response }` for a 2xx and `{ error, response }` otherwise, and sends `client.secret` as the
-bearer where the route takes it; a multipart form, `sendClip(client, { file, kind, duration_ms, recipients })`, takes
+(each answers `{ data, response }` for a 2xx and `{ error, response }` otherwise, and sends the device's bearer where
+the route takes it: `client.token` when there is one, a string or a function that answers one for each call, else
+`client.secret`, and always `client.secret` for `createDeviceOAuthClient(client)`; a multipart form, `sendClip(client, { file, kind, duration_ms, recipients })`, takes
 its file as a Blob, and a file answered as its own bytes, `getClipMedia(client, { id })`, is `data` as a Blob), and a URL builder for each page a device sends a browser to,
 `registerTouchscreenUrl(server, { secret_hash, width, height, brightness_control, return_to })`,
 `deviceSettingsPageUrl(server, { device_id })`, `connectParcelPageUrl(server)` and `connectNrkPageUrl(server)`. It's plain `fetch`, typed by
 `store.d.ts`, with nothing to install; `generate.py` writes it with the rest, so a new route gets its function in the
 same PR.
 
-For C++ (countdown-esp32's firmware), `cpp/countdown_api` has the same for the two routes an e-paper screen calls,
-as headers of plain C++17 with nothing to install: `api.h` has a function per route, `registerDevice(registration)`
-and `pollFrame(report)`, and there is a header per schema they take (`DeviceRegistration.h`, `FrameReport.h`, ...),
-each a struct with `toJson()`. A function answers the request to send as data (`Request`: its method, path, JSON
-body and whether it takes the secret) and sends nothing itself, so it builds for the host as for a board, and the
-firmware sends it with the HTTP client it already has:
+For C++ (countdown-esp32's firmware), `cpp/countdown_api` has the same for the three routes an e-paper screen calls,
+as headers of plain C++17 with nothing to install: `api.h` has a function per route, `registerDevice(registration)`,
+`createDeviceOAuthClient()` and `pollFrame(report)`, and there is a header per schema they take
+(`DeviceRegistration.h`, `FrameReport.h`, ...), each a struct with `toJson()`. A function answers the request to send
+as data (`Request`: its method, path, JSON body and whether it takes the device's bearer) and sends nothing itself, so
+it builds for the host as for a board, and the firmware sends it with the HTTP client it already has, and with the
+bearer the function's comment names: its secret, or for a poll a token once it has its client:
 
 ```cpp
 #include "countdown_api/api.h"  // with -I <this repository>/cpp
@@ -184,9 +193,10 @@ http.request(request.method, brokerUrl + request.path, request.body, secret, "")
 ```
 
 A field that isn't set (an empty `std::optional`) is left out of the JSON, so an e-paper screen sends no `type` and
-a touchscreen no `format`. The headers only write JSON: a screen reads an answer's status and headers, never a JSON
-body, so there is no model of an answer and no JSON library. Which routes get a function is `CPP_OPERATIONS` in
-`generate.py`.
+a touchscreen no `format`. The headers only write JSON: a screen reads an answer's status and headers, and no JSON
+body but its OAuth client's, so there is no JSON library, and no model of an answer but that one
+(`DeviceOAuthClient.h`, for its field's name; the firmware reads the JSON itself). Which routes get a function is
+`CPP_OPERATIONS` in `generate.py`, and which answers a header `CPP_ANSWERS`.
 
 ### The broker's internal API
 
@@ -207,9 +217,11 @@ of `paths` (countdown-server's contract test) doesn't see them.
 | `GET /internal/providers/music/targets` | | `InternalMusicTargets` | music |
 | `POST /internal/providers/music/devices/{device_id}/spotify-token` | `InternalSpotifyTokenRequest` (optional) | `InternalSpotifyToken`; 400, 404 `not_linked`, 502 | music |
 
-Every route takes `Authorization: Bearer <INTERNAL_API_TOKEN>` (`internal.securitySchemes.internalToken`): 401
-`unauthorized` without it, and 503 while the broker has none set. Every answer is `Cache-Control: no-store`, and every
-refusal an `InternalError`. Only the providers reach it: the broker's own on the compose network, countdown's on the
+Every route takes a bearer, one of two: `Authorization: Bearer <INTERNAL_API_TOKEN>`
+(`internal.securitySchemes.internalToken`), which every provider shares, or a token from Pocket ID for the calling
+provider's own client (`internal.securitySchemes.internalOAuth`, a JWT), which opens that provider's routes and no
+other's. 401 `unauthorized` without either, and 503 while the broker has nothing set to check the bearer against. Every
+answer is `Cache-Control: no-store`, and every refusal an `InternalError`. Only the providers reach it: the broker's own on the compose network, countdown's on the
 broker's internal port, on the host's loopback; Caddy answers 404 for `/internal` on every public name.
 `countdown_api.internal` has an `Operation` per route, named by its operationId (`internal.GET_NRK_TOKEN`), with its
 path builder (`internal.GET_NRK_TOKEN.path(owner_id=owner)`) and the models it takes and answers by status, and

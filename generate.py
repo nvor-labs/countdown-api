@@ -33,8 +33,9 @@ install, written by openapi-generator (package.json pins its command, openapitoo
 from the templates in templates/cpp, for the routes CPP_OPERATIONS names:
 
 - api.h: a function per route, named by its operationId, that answers the request to send (method, path, JSON body
-  and whether it takes the secret) as data, for the device to send with its own HTTP client.
-- a header per schema those routes take (DeviceRegistration.h, ...): a struct, with toJson().
+  and whether it takes the device's bearer) as data, for the device to send with its own HTTP client.
+- a header per schema those routes take (DeviceRegistration.h, ...), and per answer CPP_ANSWERS names, whose JSON a
+  device reads (DeviceOAuthClient.h): a struct, with toJson().
 - json.h: what they write JSON with.
 
 And, in go/countdownapi, for a consumer written in Go, the Go package `countdownapi`
@@ -80,7 +81,10 @@ CPP_OUT = ROOT / "cpp" / "countdown_api"
 CPP_TEMPLATES = ROOT / "templates" / "cpp"
 CPP_HEADER = f"// {HEADER.removeprefix('# ')}"
 # The routes a device written in C++ calls (countdown-esp32, an e-paper screen): the ones api.h has a function for.
-CPP_OPERATIONS = ("registerDevice", "pollFrame")
+CPP_OPERATIONS = ("registerDevice", "createDeviceOAuthClient", "pollFrame")
+# The answers a device written in C++ reads the JSON of, as it keeps what they say (its client's ID): each gets a
+# header too, which names its fields. Of every other answer it reads the status and headers alone, so there is no model.
+CPP_ANSWERS = ("DeviceOAuthClient",)
 # What openapi-generator's cpp-tiny writes that is ours (templates/cpp), as the name it gets here. The rest of what
 # it writes (its Arduino HTTP client, its models' .cpp files, a PlatformIO project) is left behind.
 _CPP_RENAMED = {"lib/Models/Helpers.h": "json.h", "lib/service/DefaultApi.h": "api.h"}
@@ -414,7 +418,9 @@ def cpp_document(contract: dict[str, Any]) -> dict[str, Any]:
     """Return the OpenAPI document the C++ is written from: CPP_OPERATIONS, and the schemas those routes take.
 
     A device sends these models and reads only an answer's status and headers, so the answers are left as their
-    descriptions: there is no model of one, and nothing here reads JSON.
+    descriptions: there is no model of one, and nothing here reads JSON. An answer CPP_ANSWERS names keeps its schema,
+    for a header with its fields' names: the device reads that answer's JSON, with a reader of its own. Each route
+    says whose bearer it takes (`x-bearer`, for its comment).
     """
     document = openapi_document(contract)
     paths: dict[str, Any] = {}
@@ -426,11 +432,13 @@ def cpp_document(contract: dict[str, Any]) -> dict[str, Any]:
             if any(parameter["in"] != "header" for parameter in operation.get("parameters", [])):
                 msg = f"{operation['operationId']}: api.h takes a body and header parameters, not path or query ones"
                 raise ValueError(msg)
-            responses = {
-                status: {"description": " ".join(response["description"].split())}
-                for status, response in operation["responses"].items()
+            responses = {status: _cpp_response(response) for status, response in operation["responses"].items()}
+            bearer = _bearer(operation)
+            paths.setdefault(path, {})[method] = {
+                **operation,
+                "responses": responses,
+                **({"x-bearer": bearer} if bearer else {}),
             }
-            paths.setdefault(path, {})[method] = {**operation, "responses": responses}
     found = {operation["operationId"] for item in paths.values() for operation in item.values()}
     if missing := set(CPP_OPERATIONS) - found:
         msg = f"CPP_OPERATIONS names routes the contract doesn't have: {sorted(missing)}"
@@ -444,6 +452,15 @@ def cpp_document(contract: dict[str, Any]) -> dict[str, Any]:
             wanted[name] = _for_cpp(schemas[name])
             pending += _schema_refs(schemas[name])
     return {**document, "paths": paths, "components": {**document["components"], "schemas": wanted}}
+
+
+def _cpp_response(response: dict[str, Any]) -> dict[str, Any]:
+    """Return an answer as the C++ is written from it: its description, and its schema if CPP_ANSWERS names it."""
+    tidied: dict[str, Any] = {"description": " ".join(response["description"].split())}
+    content = response.get("content", {}).get("application/json")
+    if content and content["schema"].get("$ref", "").rpartition("/")[2] in CPP_ANSWERS:
+        tidied["content"] = {"application/json": content}
+    return tidied
 
 
 def _schema_refs(node: Any) -> list[str]:  # noqa: ANN401 -- any JSON
@@ -668,14 +685,16 @@ CLIENT_RUNTIME = """\
  *
  * - The devices' API (JSON): `getConfig(client)`, `putConfig(client, config)`, ... Each answers `{ data, response }`
  *   for a 2xx, or `{ error, response }` for anything else (the error body, as JSON if it is, else as text). One that
- *   takes the device's secret sends `client.secret` as `Authorization: Bearer`.
+ *   takes the device's bearer sends `client.token` as `Authorization: Bearer` when there is one, else
+ *   `client.secret`; one that takes the secret alone (`createDeviceOAuthClient`) always sends `client.secret`.
  * - The settings site's pages (HTML), which a device sends a browser to: a URL builder, `registerTouchscreenUrl(base,
  *   query)`, `deviceSettingsPageUrl(base, path)`. A page's own form posts (POST /register) are the page's, not here.
  * - The images a screen loads itself (an `<img>` or CSS, with no secret): a URL builder too,
  *   `getBackgroundImageUrl(base, path)`.
- * - An event stream, which a device reads itself with fetch and its secret: a URL builder, `getFeedUrl(base)`.
- * - A map archive, which a PMTiles reader reads itself in byte ranges with the device's secret: a URL builder,
- *   `getBikesMapUrl(base)`.
+ * - An event stream, which a device reads itself with fetch and its token or secret: a URL builder,
+ *   `getFeedUrl(base)`.
+ * - A map archive, which a PMTiles reader reads itself in byte ranges with the device's token or secret: a URL
+ *   builder, `getBikesMapUrl(base)`.
  * - A multipart form (`sendClip(client, form)`) takes its file fields as a Blob and sends a FormData, a part per
  *   field and one per item of an array; and a file answered as its own bytes (`getClipMedia(client, path)`) is
  *   `data` as a Blob.
@@ -688,6 +707,13 @@ export interface Client {
   readonly baseUrl: string | URL;
   /** The device's secret, for the routes behind the contract's `deviceSecret`. */
   readonly secret?: string;
+  /**
+   * The device's access token from Pocket ID, for the routes behind the contract's `deviceOAuth`: the token itself,
+   * or a function that answers one, called for each such call, so it can answer a new one as the last runs out. A
+   * route that takes the token or the secret is sent the token when there is one, and the secret when there is none
+   * (no `token` here, or an empty one).
+   */
+  readonly token?: string | (() => Promise<string>);
   /** The fetch to call with, e.g. a test's; the global one by default. */
   readonly fetch?: typeof fetch;
 }
@@ -721,6 +747,7 @@ interface Call extends RequestOptions {
   readonly path: string;
   readonly query?: Query;
   readonly secret: boolean;
+  readonly token: boolean;
   readonly body?: unknown;
   readonly form?: Form;
   readonly json: boolean;
@@ -743,13 +770,29 @@ function formData(form: Form): FormData {
   return result;
 }
 
+/** The bearer `call` sends: the token where its route takes one and there is one, else the secret where it takes it. */
+async function bearer(client: Client, call: Call): Promise<string | undefined> {
+  if (call.token) {
+    const token = typeof client.token === "function" ? await client.token() : client.token;
+    if (token) {
+      return token;
+    }
+  }
+  if (call.secret && client.secret) {
+    return client.secret;
+  }
+  if (call.secret || call.token) {
+    const needs = call.secret && call.token ? "secret or its token" : call.secret ? "secret" : "token";
+    throw new Error(`${call.method} ${call.path} needs the device's ${needs}`);
+  }
+  return undefined;
+}
+
 async function request<T>(client: Client, call: Call): Promise<Result<T>> {
   const headers = new Headers(call.headers);
-  if (call.secret) {
-    if (!client.secret) {
-      throw new Error(`${call.method} ${call.path} needs the device's secret`);
-    }
-    headers.set("Authorization", `Bearer ${client.secret}`);
+  const authorization = await bearer(client, call);
+  if (authorization !== undefined) {
+    headers.set("Authorization", `Bearer ${authorization}`);
   }
   const init: RequestInit = { method: call.method, headers };
   if (call.body !== undefined) {
@@ -794,7 +837,7 @@ def _render_operation(path: str, method: str, operation: dict[str, Any], defs: d
     op = f'operations["{name}"]'
     success = {status: response for status, response in operation["responses"].items() if status.startswith("2")}
     kinds = {kind for response in success.values() for kind in response.get("content", {})}
-    if method == "get" and (how := _address_only(path, kinds)):
+    if method == "get" and (how := _address_only(path, kinds, operation)):
         return _render_page(path, operation, op, how)
     if kinds == {"text/html"}:
         return ""  # A page's own form posts it.
@@ -821,8 +864,8 @@ def _render_operation(path: str, method: str, operation: dict[str, Any], defs: d
         args.append(arg)
         fields.append(field)
     args.append("options: RequestOptions = {}")
-    secret = any("deviceSecret" in requirement for requirement in operation.get("security", []))
-    fields.append(f"secret: {'true' if secret else 'false'}")
+    secret, token = (scheme in _schemes(operation) for scheme in ("deviceSecret", "deviceOAuth"))
+    fields += [f"secret: {'true' if secret else 'false'}", f"token: {'true' if token else 'false'}"]
     if blob:
         data = "Blob"
         fields += ["json: false", "blob: true"]
@@ -833,7 +876,7 @@ def _render_operation(path: str, method: str, operation: dict[str, Any], defs: d
     else:
         data = "undefined"
         fields.append("json: false")
-    how = f"`{method.upper()} {path}`" + (", with the device's secret." if secret else ".")
+    how = f"`{method.upper()} {path}`" + (f", with {bearer}." if (bearer := _bearer(operation)) else ".")
     return (
         f"{_doc(operation, how)}export function {name}({', '.join(args)}): Promise<Result<{data}>> {{\n"
         f"  return request(client, {{ ...options, {', '.join(fields)} }});\n}}\n"
@@ -864,28 +907,47 @@ def _binary_fields(schema: dict[str, Any], defs: dict[str, Any]) -> list[str]:
     return [field for field, about in schema.get("properties", {}).items() if about.get("format") == "binary"]
 
 
-def _address_only(path: str, kinds: set[str]) -> str | None:
+def _address_only(path: str, kinds: set[str], operation: dict[str, Any]) -> str | None:
     """Return the doc line of a GET route a caller loads itself (a page, an image, an event stream), else None.
 
     client.ts gives such a route a URL builder, not a call: a browser opens a page, an `<img>` or CSS loads an image,
-    a device reads an event stream with fetch itself (EventSource can't send its secret), and a PMTiles reader reads a
+    a device reads an event stream with fetch itself (EventSource can't send its bearer), and a PMTiles reader reads a
     map archive in byte ranges itself.
     """
     if kinds == {"text/html"}:
         return f"The address of the page `GET {path}`, to send a browser to."
     if kinds and all(kind.startswith("image/") for kind in kinds):
         return f"The address of the image `GET {path}`, for an `<img>` or CSS to load."
+    if kinds not in ({"text/event-stream"}, {"application/vnd.pmtiles"}):
+        return None
+    bearer = _bearer(operation)
+    if bearer is None:
+        msg = f"{operation['operationId']}: an event stream or a map archive is read with the device's bearer"
+        raise ValueError(msg)
     if kinds == {"text/event-stream"}:
         return (
-            f"The address of the event stream `GET {path}`, to read with fetch and the device's secret (Authorization),"
-            " which EventSource can't send."
+            f"The address of the event stream `GET {path}`, to read with fetch and {bearer} as Authorization, which"
+            " EventSource can't send."
         )
-    if kinds == {"application/vnd.pmtiles"}:
-        return (
-            f"The address of the map archive `GET {path}`, for a PMTiles reader to read in byte ranges (Range) with the"
-            " device's secret (Authorization), which it sends as one of its own headers."
-        )
-    return None
+    return (
+        f"The address of the map archive `GET {path}`, for a PMTiles reader to read in byte ranges (Range) with"
+        f" {bearer} as Authorization, which it sends as one of its own headers."
+    )
+
+
+def _schemes(operation: dict[str, Any]) -> set[str]:
+    """Return the security schemes a route takes any one of (its `security`), by name."""
+    return {scheme for requirement in operation.get("security", []) for scheme in requirement}
+
+
+def _bearer(operation: dict[str, Any]) -> str | None:
+    """Return whose bearer a route takes, in words for its comment: the device's token, secret or either; or None."""
+    schemes = _schemes(operation)
+    if {"deviceSecret", "deviceOAuth"} <= schemes:
+        return "the device's token (or, with none, its secret)"
+    if "deviceOAuth" in schemes:
+        return "the device's token"
+    return "the device's secret" if "deviceSecret" in schemes else None
 
 
 def _render_page(path: str, operation: dict[str, Any], op: str, how: str) -> str:
@@ -1107,7 +1169,7 @@ def render_internal(contract: dict[str, Any]) -> str:
     (countdown_api.models) of what it takes and answers.
     """
     internal = contract["internal"]
-    scheme = next(iter(internal["securitySchemes"]))
+    schemes = list(internal["securitySchemes"])
     lines = [
         HEADER,
         '"""The broker\'s internal API: the routes its providers call, which no device does.',
@@ -1165,8 +1227,8 @@ def render_internal(contract: dict[str, Any]) -> str:
             if method not in item:
                 continue
             operation = item[method]
-            if operation.get("security") != [{scheme: []}]:
-                msg = f"{operation['operationId']}: an internal route takes {scheme}, and nothing else"
+            if operation.get("security") != [{scheme: []} for scheme in schemes]:
+                msg = f"{operation['operationId']}: an internal route takes any one of {schemes}, and nothing else"
                 raise ValueError(msg)
             name = _constant(re.sub(r"(?<!^)(?=[A-Z])", "_", operation["operationId"]))
             names.append(name)

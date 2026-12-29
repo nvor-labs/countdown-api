@@ -6,8 +6,10 @@ import { test } from "node:test";
 import {
   type Client,
   connectParcelPageUrl,
+  createDeviceOAuthClient,
   deleteClip,
   deviceSettingsPageUrl,
+  getAccount,
   getBackgroundImageUrl,
   getBikesMapUrl,
   getClipMedia,
@@ -96,10 +98,79 @@ test("anything but a 2xx is the error body, JSON or text", async () => {
   assert.equal((await getConfig(text.client)).error, "Bad Gateway");
 });
 
-test("a device-secret route with no secret throws before it fetches", async () => {
+test("a route that takes the device's bearer throws before it fetches with neither a token nor the secret", async () => {
   const { client, sent } = fakeServer(200, {});
-  await assert.rejects(getConfig({ ...client, secret: "" }), /needs the device's secret/);
+  await assert.rejects(getConfig({ ...client, secret: "" }), /needs the device's secret or its token$/);
+  await assert.rejects(getConfig({ ...client, secret: "", token: async () => "" }), /needs the device's secret/);
   assert.equal(sent.length, 0);
+});
+
+test("a route that takes the token or the secret sends the token when there is one", async () => {
+  const { client, sent } = fakeServer(200, {});
+  await getConfig({ ...client, token: "t0ken.t0ken.t0ken" });
+  assert.equal(sent[0]?.headers.get("Authorization"), "Bearer t0ken.t0ken.t0ken");
+  // The token alone will do: a device needn't hand its secret to what only calls these routes.
+  await getConfig({ ...client, secret: "", token: "t0ken.t0ken.t0ken" });
+  assert.equal(sent[1]?.headers.get("Authorization"), "Bearer t0ken.t0ken.t0ken");
+});
+
+test("a token that is a function is asked before each call, and none from it means the secret", async () => {
+  const { client, sent } = fakeServer(200, {});
+  const tokens = ["first", "second"];
+  const device: Client = { ...client, token: async () => tokens.shift() ?? "" };
+  await getConfig(device);
+  await getAccount(device);
+  // With no client yet it has no token to give, so the call goes with the secret, as it did before.
+  await getConfig(device);
+  assert.deepEqual(
+    sent.map((request) => request.headers.get("Authorization")),
+    ["Bearer first", "Bearer second", "Bearer s3cret-s3cret-s3cret"],
+  );
+  await getConfig({ ...client, token: "" });
+  assert.equal(sent[3]?.headers.get("Authorization"), "Bearer s3cret-s3cret-s3cret");
+});
+
+test("a route with no bearer sends neither the token nor the secret", async () => {
+  const { client, sent } = fakeServer(201, { device_id: "a1b2c3d4e5f6" });
+  let asked = 0;
+  const token = async () => {
+    asked += 1;
+    return "t0ken.t0ken.t0ken";
+  };
+  await registerDevice({ ...client, token }, { secret: "s3cret-s3cret-s3cret", width: 1024, height: 600 } as never);
+  assert.equal(sent[0]?.headers.get("Authorization"), null);
+  assert.equal(asked, 0);
+});
+
+test("a device asks for its OAuth client with its secret, whatever token it has", async () => {
+  const example = JSON.parse(
+    readFileSync(new URL("../src/countdown_api/fixtures/device_oauth_client.json", import.meta.url), "utf-8"),
+  );
+  const made = fakeServer(200, example.answers.created.answer);
+  let asked = 0;
+  const token = async () => {
+    asked += 1;
+    return "t0ken.t0ken.t0ken";
+  };
+  const { data } = await createDeviceOAuthClient({ ...made.client, secret: example.secret, token });
+  assert.equal(data?.client_id, `screen-${example.device_id}`);
+  assert.equal(made.sent[0]?.method, "POST");
+  assert.equal(made.sent[0]?.url, "https://api.example.com/api/devices/oauth-client");
+  // The client's secret is the one this request carries, so it is the secret that goes, and the token isn't asked for.
+  assert.equal(made.sent[0]?.headers.get("Authorization"), `Bearer ${example.secret}`);
+  assert.equal(made.sent[0]?.body, undefined);
+  assert.equal(asked, 0);
+
+  // Until someone owns the device there is no client to give, and the caller reads the status.
+  const waiting = fakeServer(example.answers.not_paired.status, { error: "not paired" });
+  assert.equal((await createDeviceOAuthClient(waiting.client)).response.status, 409);
+
+  // A token alone doesn't open it.
+  await assert.rejects(
+    createDeviceOAuthClient({ ...made.client, secret: "", token: "t0ken.t0ken.t0ken" }),
+    /needs the device's secret$/,
+  );
+  assert.equal(made.sent.length, 1);
 });
 
 test("a page's address takes its path and query parameters", () => {

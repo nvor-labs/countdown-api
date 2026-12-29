@@ -730,6 +730,45 @@ paths:
         '503':
           description: Too many devices waiting to be paired; try again after Retry-After.
       x-examples: [touchscreen.json]
+  /api/devices/oauth-client:
+    post:
+      operationId: createDeviceOAuthClient
+      summary: The device's own OAuth client, made once it has an owner.
+      description: >-
+        A device that someone owns gets an OAuth client of its own in Pocket ID (DeviceOAuthClient), so that it can
+        send a short-lived token (deviceOAuth) where it sent its secret. The server makes the client inside this
+        request, with the secret the request carries as the client's secret: it keeps only the secret's hash, so no
+        other request could make the client, and the device has nothing new to keep but the client's ID. Asking again
+        answers the same client and makes nothing new. A device asks while it has no client: a touchscreen waiting to
+        be paired, in a loop (409 until it has an owner); an e-paper screen, before each poll for its frame; and a
+        device that was paired before it could ask, when it next starts. A touchscreen that has asked isn't paired, as
+        far as it or its owner's phone is told, until its client is made. It takes the secret alone, never a token. A
+        server with no OAuth set up makes no clients (404, as a server from before this route answers), and its
+        devices carry on with their secrets. Every answer, a refusal too, is `Cache-Control: no-store`.
+      security:
+      - deviceSecret: []
+      responses:
+        '200':
+          description: The device's client, made by this call or an earlier one, with the device's secret as its own.
+          headers:
+            Cache-Control:
+              description: Always `no-store`, as on every answer of this route.
+              schema:
+                const: no-store
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/$defs/DeviceOAuthClient'
+        '401':
+          description: A missing or unknown secret; a token isn't taken here.
+        '404':
+          description: This server has no OAuth set up, so it makes no clients; the device carries on with its secret.
+        '409':
+          description: The device isn't paired yet, so it has no owner, and gets no client until it has one.
+        '503':
+          description: Pocket ID couldn't make the client; try again after Retry-After.
+      x-examples: [device_oauth_client.json]
   /api/frame:
     post:
       operationId: pollFrame
@@ -742,6 +781,7 @@ paths:
         a poll with no body is a poll all the same. A touchscreen draws itself, so has no frames (409).
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: If-None-Match
         in: header
@@ -784,6 +824,7 @@ paths:
         screen reports with its poll instead (pollFrame), so is a 409.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       requestBody:
         required: true
         content:
@@ -817,6 +858,7 @@ paths:
         too, with the person's login instead of a secret, for the device its `device_id` names.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: device_id
         in: query
@@ -869,6 +911,7 @@ paths:
         A section at a time is putConfigSection, which the settings site uses too.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: If-Match
         in: header
@@ -922,6 +965,7 @@ paths:
         theirs, named by `device_id`.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: section
         in: path
@@ -1019,6 +1063,7 @@ paths:
         `arrivals.stops`. On the settings site (APP_HOST) it takes the person's login instead of a secret.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: q
         in: query
@@ -1059,6 +1104,7 @@ paths:
         whole as `weather`. On the settings site (APP_HOST) it takes the person's login instead of a secret.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: q
         in: query
@@ -1102,6 +1148,7 @@ paths:
         such place. On the settings site (APP_HOST) it takes the person's login instead of a secret.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: latitude
         in: query
@@ -1157,6 +1204,7 @@ paths:
         paired devices only.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: postcode
         in: query
@@ -1227,6 +1275,7 @@ paths:
         secret.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       requestBody:
         required: true
         content:
@@ -1287,6 +1336,7 @@ paths:
         paired devices only.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: latitude
         in: query
@@ -1350,6 +1400,7 @@ paths:
         device. Ask again before expires_in runs out. Only a paired touchscreen gets one.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       responses:
         '200':
           description: The token.
@@ -1381,6 +1432,7 @@ paths:
         someone to Spotify.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       responses:
         '200':
           description: Whether a key is saved.
@@ -1406,6 +1458,7 @@ paths:
         changes hands loses its key.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       responses:
         '200':
           description: The key.
@@ -1440,6 +1493,7 @@ paths:
         `Cache-Control: no-store`, and it is never answered to a web page on another origin (no CORS headers).
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       responses:
         '200':
           description: The key.
@@ -1479,6 +1533,7 @@ paths:
         verifier. A sign-in lasts ten minutes and gives its result once.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       requestBody:
         required: true
         content:
@@ -1509,6 +1564,7 @@ paths:
         `failed` the sign-in is gone, so the code is answered once. Only the touchscreen that made it is answered.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: id
         in: path
@@ -1542,6 +1598,7 @@ paths:
         `device_id` names.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: device_id
         in: query
@@ -1582,6 +1639,7 @@ paths:
         the setup as it then stands, as getSetup does.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       requestBody:
         required: true
         content:
@@ -1614,6 +1672,7 @@ paths:
         switches (a service's `enabled`). Only whether each is there: no login, key or token is sent here.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       responses:
         '200':
           description: The owner's account's links.
@@ -1637,6 +1696,7 @@ paths:
         there's none.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       responses:
         '200':
           description: The device's weather.
@@ -1661,6 +1721,7 @@ paths:
         stored is listed with null departures.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       responses:
         '200':
           description: The device's live arrivals.
@@ -1685,6 +1746,7 @@ paths:
         share off, with no position set, or with nothing stored yet (its provider is down, or the position is new).
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       responses:
         '200':
           description: The device's nearby bikes and scooters.
@@ -1715,6 +1777,7 @@ paths:
         (CORS). client.ts gives it an address, not a call.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: Range
         in: header
@@ -1784,6 +1847,7 @@ paths:
         MTA's, narrowed to those about the device's place or stations.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       responses:
         '200':
           description: The device's notices.
@@ -1814,6 +1878,7 @@ paths:
         can't send one.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       responses:
         '200':
           description: The stream.
@@ -1837,6 +1902,7 @@ paths:
         off or NRK isn't linked. getFeed sends the same as its `podcasts` event.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       responses:
         '200':
           description: The device's podcasts.
@@ -1861,6 +1927,7 @@ paths:
         (putPodcastProgress). Read from NRK as it's asked, not from the store. NRK's tokens stay on the server.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: podcast_id
         in: path
@@ -1902,6 +1969,7 @@ paths:
         NRK marks the episode finished itself, near its end.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: podcast_id
         in: path
@@ -1947,6 +2015,7 @@ paths:
         touchscreen asking is never in it, nor an e-paper screen.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       responses:
         '200':
           description: The touchscreens, by name.
@@ -1973,6 +2042,7 @@ paths:
         every recipient gets it or none does (a 4xx or 5xx sends it to nobody).
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       requestBody:
         required: true
         content:
@@ -2015,6 +2085,7 @@ paths:
         doesn't ask Matrix.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       responses:
         '200':
           description: The inbox, newest first.
@@ -2040,6 +2111,7 @@ paths:
         `<video>` or `<audio>` can't send the secret itself. Fetching it doesn't mark the clip heard (markClipHeard).
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: id
         in: path
@@ -2077,6 +2149,7 @@ paths:
         longer counts as unread. Answered the same when it already was; a clip can't be marked unheard again.
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: id
         in: path
@@ -2106,6 +2179,7 @@ paths:
         inbox. Answered the same for a clip that's already gone (deleted, expired, or never this touchscreen's).
       security:
       - deviceSecret: []
+      - deviceOAuth: []
       parameters:
       - name: id
         in: path
@@ -2152,7 +2226,9 @@ paths:
           description: No such image, or it has expired.
       x-examples: [background.json]
   # Admin only: on the settings site (APP_HOST), behind the login of a person the server counts as an admin, so they
-  # take no device secret. A person signed in who isn't an admin is a 403.
+  # take no device secret. A person signed in who isn't an admin is a 403. setTouchscreenUpdateChannel also takes
+  # Devi's token from Pocket ID, as its description says: that is no device's bearer, so it isn't a security scheme
+  # here, and client.ts sends nothing with the call.
   /api/admin/devices:
     get:
       operationId: listAdminDevices
@@ -2181,7 +2257,11 @@ paths:
       description: >-
         Moves a touchscreen to an update channel (UpdateChannel), paired or not; its config (getConfig) answers the
         new one from then on, which is where its updater reads it. Setting the channel it is on already is a 200 and
-        changes nothing. Answers the touchscreen as listAdminDevices lists it.
+        changes nothing. Answers the touchscreen as listAdminDevices lists it. As well as an admin's login, it takes
+        Devi's token from Pocket ID as Authorization: Bearer <token>: Devi, the admin's own app, moves a touchscreen
+        between channels from its server, where no one is signed in, with a `client_credentials` token for its own
+        client and the devices' API as its audience. A request with an Authorization header is judged by its token
+        alone, and no login is read.
       parameters:
       - name: device_id
         in: path
@@ -2204,9 +2284,9 @@ paths:
         '400':
           description: A body that isn't an UpdateChannelChange.
         '401':
-          description: No login.
+          description: No login; or, with an Authorization header, a token that doesn't check out.
         '403':
-          description: Signed in, but not as an admin.
+          description: Signed in, but not as an admin; or a token for a client that isn't Devi's.
         '404':
           description: No such device.
         '409':
@@ -2928,12 +3008,25 @@ paths:
               schema:
                 type: string
 
-# How a device proves which it is on the routes above: the secret it registered with, as a bearer token.
+# How a device proves which it is on the routes above, as a bearer token: the secret it registered with, or, once it
+# has an OAuth client of its own (createDeviceOAuthClient), a short-lived token from Pocket ID. A route that names both
+# takes either. A device with a client sends a token; one without, or on a server with no OAuth set up, its secret.
 securitySchemes:
   deviceSecret:
     type: http
     scheme: bearer
     description: 'The secret the device registered with (DeviceRegistration), as Authorization: Bearer <secret>.'
+  deviceOAuth:
+    type: http
+    scheme: bearer
+    bearerFormat: JWT
+    description: >-
+      An access token from Pocket ID for the device's own OAuth client (createDeviceOAuthClient), as Authorization:
+      Bearer <token>. The device asks Pocket ID's token endpoint for one with the `client_credentials` grant: its
+      client's ID as `client_id`, its secret as `client_secret`, and the address of this API as `resource`, which is
+      the token's audience. The token is a JWT that lasts about an hour, so the device asks for a new one before it
+      runs out. The server checks its signature, issuer, audience and expiry, and its client says which device it
+      is. One that doesn't check out, or whose client is no device's, is a 401, as a missing or unknown secret is.
 
 # The broker's internal API: the routes its providers call for what only the broker's database has (which devices to
 # fetch for, with their owners' keys) and for the tokens it renews itself, so no provider opens the database and the
@@ -2950,11 +3043,13 @@ internal:
     name, and countdown's, which run on the host's network, on the broker's internal port (5001), published on the
     host's loopback only, which answers nothing but /internal. Every public name the broker is served on answers 404
     for /internal, and it sends no CORS headers. Every route
-    takes `Authorization: Bearer <INTERNAL_API_TOKEN>` (internalToken) and nothing else: 401 `unauthorized` without
-    it or with another, and 503 for every request while the broker has no token set, so an empty one is never the
-    key. Every answer, a refusal or a 404 included, is `Cache-Control: no-store`. A route that answers a device's
-    data says by its 404 `not_linked` that the device's owner hasn't linked the service, which a provider tells apart
-    from a route that isn't there (a broker older than it, a 404 with no such error).
+    takes a bearer and nothing else, one of two: `Authorization: Bearer <INTERNAL_API_TOKEN>` (internalToken), the
+    one secret every provider shares, or a token from Pocket ID for the calling provider's own client
+    (internalOAuth), which opens that provider's routes and no other's. 401 `unauthorized` without a bearer or with
+    one that is neither, and 503 while the broker has nothing set to check the bearer against, so an empty one is
+    never the key. Every answer, a refusal or a 404 included, is `Cache-Control: no-store`. A route that answers a
+    device's data says by its 404 `not_linked` that the device's owner hasn't linked the service, which a provider
+    tells apart from a route that isn't there (a broker older than it, a 404 with no such error).
   securitySchemes:
     internalToken:
       type: http
@@ -2962,6 +3057,17 @@ internal:
       description: >-
         INTERNAL_API_TOKEN, a secret the broker and its providers share, as Authorization: Bearer <token>. The
         login's headers (Remote-*, X-Authentik-*) prove nothing here and are never read.
+    internalOAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        An access token from Pocket ID for the calling provider's own OAuth client, as Authorization: Bearer <token>.
+        The provider asks Pocket ID's token endpoint for one with the `client_credentials` grant and the internal
+        API's audience as `resource`; it is a JWT that lasts about an hour. The broker checks its signature, issuer,
+        audience and expiry, and that its client is the one set for the provider whose route it is (the route's
+        `x-provider`): a token for another provider's client, or for a device's, is refused. The login's headers
+        prove nothing here either.
   paths:
     # It stays in countdown-server, beside the maps it cuts, which the broker serves (getBikesMap).
     /internal/providers/bikes-map/positions:
@@ -2975,6 +3081,7 @@ internal:
           that gets anything but a 200 keeps its maps as they are.
         security:
         - internalToken: []
+        - internalOAuth: []
         responses:
           '200':
             description: The positions.
@@ -3013,6 +3120,7 @@ internal:
           had never given one.
         security:
         - internalToken: []
+        - internalOAuth: []
         responses:
           '200':
             description: The targets; none is an empty list.
@@ -3051,6 +3159,7 @@ internal:
           key, and its screen left out.
         security:
         - internalToken: []
+        - internalOAuth: []
         responses:
           '200':
             description: The targets; none is an empty list.
@@ -3088,6 +3197,7 @@ internal:
           password that won't decrypt is logged by the device's id and its device left out.
         security:
         - internalToken: []
+        - internalOAuth: []
         responses:
           '200':
             description: The targets; none is an empty list.
@@ -3125,6 +3235,7 @@ internal:
           reads only those in v1:sub:nrk too, which the settings site writes only for an owner who may use Podcasts.
         security:
         - internalToken: []
+        - internalOAuth: []
         responses:
           '200':
             description: The targets; none is an empty list.
@@ -3163,6 +3274,7 @@ internal:
           what the provider made from it (v1:podcasts:<device id>, and the devices from v1:sub:nrk).
         security:
         - internalToken: []
+        - internalOAuth: []
         parameters:
         - name: owner_id
           in: path
@@ -3233,6 +3345,7 @@ internal:
           fetch (Spotify). A screen with Spotify unlinked has nothing to fetch, so it is left out.
         security:
         - internalToken: []
+        - internalOAuth: []
         responses:
           '200':
             description: The targets; none is an empty list.
@@ -3270,6 +3383,7 @@ internal:
           Spotify may rotate the refresh token, which never leaves the broker.
         security:
         - internalToken: []
+        - internalOAuth: []
         parameters:
         - name: device_id
           in: path
@@ -4014,6 +4128,21 @@ $defs:
         $ref: '#/$defs/DeviceId'
     required:
     - device_id
+  DeviceOAuthClient:
+    description: >-
+      What POST /api/devices/oauth-client answers: the device's own OAuth client in Pocket ID, by its ID alone. The
+      client's secret is the secret the device registered with, which the device has and the server never keeps.
+    type: object
+    properties:
+      client_id:
+        type: string
+        minLength: 1
+        maxLength: 128
+        description: >-
+          The client's ID, which the device keeps and sends to Pocket ID as `client_id` when it asks for a token
+          (deviceOAuth). The same however often the device asks: `screen-` and the device's id.
+    required:
+    - client_id
   FrameReport:
     description: >-
       What POST /api/frame takes: what an e-paper screen measured and logged since its last poll. Both are optional,
