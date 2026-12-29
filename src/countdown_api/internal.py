@@ -4,8 +4,10 @@
 Only the providers call it, at BROKER_INTERNAL_URL: the broker's own on the compose network, by its container's name,
 and countdown's, which run on the host's network, on the broker's internal port (5001), published on the host's loopback
 only, which answers nothing but /internal. Every public name the broker is served on answers 404 for /internal, and it
-sends no CORS headers. Every route takes `Authorization: Bearer <INTERNAL_API_TOKEN>` (internalToken) and nothing else:
-401 `unauthorized` without it or with another, and 503 for every request while the broker has no token set, so an empty
+sends no CORS headers. Every route takes a bearer and nothing else, one of two: `Authorization: Bearer
+<INTERNAL_API_TOKEN>` (internalToken), the one secret every provider shares, or a token from Pocket ID for the calling
+provider's own client (internalOAuth), which opens that provider's routes and no other's. 401 `unauthorized` without a
+bearer or with one that is neither, and 503 while the broker has nothing set to check the bearer against, so an empty
 one is never the key. Every answer, a refusal or a 404 included, is `Cache-Control: no-store`. A route that answers a
 device's data says by its 404 `not_linked` that the device's owner hasn't linked the service, which a provider tells
 apart from a route that isn't there (a broker older than it, a 404 with no such error).

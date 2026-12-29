@@ -1644,6 +1644,12 @@ type DeviceNotices struct {
 // DeviceNoticesCountry defines model for DeviceNotices.Country.
 type DeviceNoticesCountry string
 
+// DeviceOAuthClient What POST /api/devices/oauth-client answers: the device's own OAuth client in Pocket ID, by its ID alone. The client's secret is the secret the device registered with, which the device has and the server never keeps.
+type DeviceOAuthClient struct {
+	// ClientID The client's ID, which the device keeps and sends to Pocket ID as `client_id` when it asks for a token (deviceOAuth). The same however often the device asks: `screen-` and the device's id.
+	ClientID string `json:"client_id"`
+}
+
 // DeviceRegistered What POST /api/devices/register answers.
 type DeviceRegistered struct {
 	// DeviceID A device's id, 12 hex digits (six random bytes), as the broker registered it.

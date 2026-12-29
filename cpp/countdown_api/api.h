@@ -4,11 +4,13 @@
 // A function per route a device written in C++ calls, named by its operationId, so a caller never writes a path or a
 // body. Each answers the request to send, as data: this sends nothing itself, so it needs no HTTP client and builds
 // for the host as it does for a board. The caller sends it with its own (`path` on the server's origin, `body` as
-// application/json, its secret as `Authorization: Bearer` where `secret` says so) and reads the answer's status and
-// headers, which each function's comment lists.
+// application/json, the device's bearer as `Authorization: Bearer` where `secret` says so) and reads the answer's
+// status and headers, which each function's comment lists. An answer whose JSON a device reads has a header for its
+// fields' names (DeviceOAuthClient.h); the caller reads the JSON itself, as these headers only write it.
 
 #include <string>
 
+#include "DeviceOAuthClient.h"
 #include "DeviceRegistration.h"
 #include "FrameReport.h"
 
@@ -22,14 +24,27 @@ struct Request {
   std::string path;
   // JSON, to send as application/json; empty for none.
   std::string body;
-  // Whether the route takes the device's secret, as Authorization: Bearer <secret>.
+  // Whether the route takes the device's bearer, as Authorization: Bearer: its secret, or where the function's
+  // comment says so a token for its OAuth client, when it has one.
   bool secret;
 };
 
+// The device's own OAuth client, made once it has an owner.
+//
+// `POST /api/devices/oauth-client`, with the device's secret.
+// - 200: The device's client, made by this call or an earlier one, with the device's secret as its own.
+// - 401: A missing or unknown secret; a token isn't taken here.
+// - 404: This server has no OAuth set up, so it makes no clients; the device carries on with its secret.
+// - 409: The device isn't paired yet, so it has no owner, and gets no client until it has one.
+// - 503: Pocket ID couldn't make the client; try again after Retry-After.
+inline Request createDeviceOAuthClient() {
+  return {"POST", "/api/devices/oauth-client", "", true};
+}
+
 // An e-paper screen's poll for its frame, with its report.
 //
-// `POST /api/frame`, with the device's secret. Takes the header If-None-Match: The ETag of the frame on the panel, as
-// the broker sent it, quotes and all.
+// `POST /api/frame`, with the device's token (or, with none, its secret). Takes the header If-None-Match: The ETag of
+// the frame on the panel, as the broker sent it, quotes and all.
 // - 200: The frame, in the format the screen registered with, with its ETag and Retry-After.
 // - 304: The frame the screen has (its If-None-Match) is still the one; Retry-After as for a 200.
 // - 401: A missing or unknown secret; register again.

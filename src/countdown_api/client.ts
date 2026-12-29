@@ -5,14 +5,16 @@
  *
  * - The devices' API (JSON): `getConfig(client)`, `putConfig(client, config)`, ... Each answers `{ data, response }`
  *   for a 2xx, or `{ error, response }` for anything else (the error body, as JSON if it is, else as text). One that
- *   takes the device's secret sends `client.secret` as `Authorization: Bearer`.
+ *   takes the device's bearer sends `client.token` as `Authorization: Bearer` when there is one, else
+ *   `client.secret`; one that takes the secret alone (`createDeviceOAuthClient`) always sends `client.secret`.
  * - The settings site's pages (HTML), which a device sends a browser to: a URL builder, `registerTouchscreenUrl(base,
  *   query)`, `deviceSettingsPageUrl(base, path)`. A page's own form posts (POST /register) are the page's, not here.
  * - The images a screen loads itself (an `<img>` or CSS, with no secret): a URL builder too,
  *   `getBackgroundImageUrl(base, path)`.
- * - An event stream, which a device reads itself with fetch and its secret: a URL builder, `getFeedUrl(base)`.
- * - A map archive, which a PMTiles reader reads itself in byte ranges with the device's secret: a URL builder,
- *   `getBikesMapUrl(base)`.
+ * - An event stream, which a device reads itself with fetch and its token or secret: a URL builder,
+ *   `getFeedUrl(base)`.
+ * - A map archive, which a PMTiles reader reads itself in byte ranges with the device's token or secret: a URL
+ *   builder, `getBikesMapUrl(base)`.
  * - A multipart form (`sendClip(client, form)`) takes its file fields as a Blob and sends a FormData, a part per
  *   field and one per item of an array; and a file answered as its own bytes (`getClipMedia(client, path)`) is
  *   `data` as a Blob.
@@ -25,6 +27,13 @@ export interface Client {
   readonly baseUrl: string | URL;
   /** The device's secret, for the routes behind the contract's `deviceSecret`. */
   readonly secret?: string;
+  /**
+   * The device's access token from Pocket ID, for the routes behind the contract's `deviceOAuth`: the token itself,
+   * or a function that answers one, called for each such call, so it can answer a new one as the last runs out. A
+   * route that takes the token or the secret is sent the token when there is one, and the secret when there is none
+   * (no `token` here, or an empty one).
+   */
+  readonly token?: string | (() => Promise<string>);
   /** The fetch to call with, e.g. a test's; the global one by default. */
   readonly fetch?: typeof fetch;
 }
@@ -58,6 +67,7 @@ interface Call extends RequestOptions {
   readonly path: string;
   readonly query?: Query;
   readonly secret: boolean;
+  readonly token: boolean;
   readonly body?: unknown;
   readonly form?: Form;
   readonly json: boolean;
@@ -80,13 +90,29 @@ function formData(form: Form): FormData {
   return result;
 }
 
+/** The bearer `call` sends: the token where its route takes one and there is one, else the secret where it takes it. */
+async function bearer(client: Client, call: Call): Promise<string | undefined> {
+  if (call.token) {
+    const token = typeof client.token === "function" ? await client.token() : client.token;
+    if (token) {
+      return token;
+    }
+  }
+  if (call.secret && client.secret) {
+    return client.secret;
+  }
+  if (call.secret || call.token) {
+    const needs = call.secret && call.token ? "secret or its token" : call.secret ? "secret" : "token";
+    throw new Error(`${call.method} ${call.path} needs the device's ${needs}`);
+  }
+  return undefined;
+}
+
 async function request<T>(client: Client, call: Call): Promise<Result<T>> {
   const headers = new Headers(call.headers);
-  if (call.secret) {
-    if (!client.secret) {
-      throw new Error(`${call.method} ${call.path} needs the device's secret`);
-    }
-    headers.set("Authorization", `Bearer ${client.secret}`);
+  const authorization = await bearer(client, call);
+  if (authorization !== undefined) {
+    headers.set("Authorization", `Bearer ${authorization}`);
   }
   const init: RequestInit = { method: call.method, headers };
   if (call.body !== undefined) {
@@ -125,6 +151,26 @@ export function registerDevice(
     path: "/api/devices/register",
     body,
     secret: false,
+    token: false,
+    json: true,
+  });
+}
+
+/**
+ * The device's own OAuth client, made once it has an owner.
+ *
+ * `POST /api/devices/oauth-client`, with the device's secret.
+ */
+export function createDeviceOAuthClient(
+  client: Client,
+  options: RequestOptions = {},
+): Promise<Result<operations["createDeviceOAuthClient"]["responses"][200]["content"]["application/json"]>> {
+  return request(client, {
+    ...options,
+    method: "POST",
+    path: "/api/devices/oauth-client",
+    secret: true,
+    token: false,
     json: true,
   });
 }
@@ -132,46 +178,70 @@ export function registerDevice(
 /**
  * A touchscreen's health report.
  *
- * `POST /api/devices/health`, with the device's secret.
+ * `POST /api/devices/health`, with the device's token (or, with none, its secret).
  */
 export function reportHealth(
   client: Client,
   body: operations["reportHealth"]["requestBody"]["content"]["application/json"],
   options: RequestOptions = {},
 ): Promise<Result<undefined>> {
-  return request(client, { ...options, method: "POST", path: "/api/devices/health", body, secret: true, json: false });
+  return request(client, {
+    ...options,
+    method: "POST",
+    path: "/api/devices/health",
+    body,
+    secret: true,
+    token: true,
+    json: false,
+  });
 }
 
 /**
  * The device's config.
  *
- * `GET /api/devices/config`, with the device's secret.
+ * `GET /api/devices/config`, with the device's token (or, with none, its secret).
  */
 export function getConfig(
   client: Client,
   query: NonNullable<operations["getConfig"]["parameters"]["query"]> = {},
   options: RequestOptions = {},
 ): Promise<Result<operations["getConfig"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/devices/config", query, secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/devices/config",
+    query,
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * Save the device's config, whole.
  *
- * `PUT /api/devices/config`, with the device's secret.
+ * `PUT /api/devices/config`, with the device's token (or, with none, its secret).
  */
 export function putConfig(
   client: Client,
   body: operations["putConfig"]["requestBody"]["content"]["application/json"],
   options: RequestOptions = {},
 ): Promise<Result<operations["putConfig"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "PUT", path: "/api/devices/config", body, secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "PUT",
+    path: "/api/devices/config",
+    body,
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * Save one section of the device's config, whole.
  *
- * `PUT /api/devices/config/{section}`, with the device's secret.
+ * `PUT /api/devices/config/{section}`, with the device's token (or, with none, its secret).
  */
 export function putConfigSection(
   client: Client,
@@ -187,6 +257,7 @@ export function putConfigSection(
     query,
     body,
     secret: true,
+    token: true,
     json: true,
   });
 }
@@ -194,133 +265,209 @@ export function putConfigSection(
 /**
  * Search for stations and stops to show departures from.
  *
- * `GET /api/stops/search`, with the device's secret.
+ * `GET /api/stops/search`, with the device's token (or, with none, its secret).
  */
 export function searchStops(
   client: Client,
   query: NonNullable<operations["searchStops"]["parameters"]["query"]>,
   options: RequestOptions = {},
 ): Promise<Result<operations["searchStops"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/stops/search", query, secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/stops/search",
+    query,
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * Search for a town or city for the weather.
  *
- * `GET /api/places/search`, with the device's secret.
+ * `GET /api/places/search`, with the device's token (or, with none, its secret).
  */
 export function searchPlaces(
   client: Client,
   query: NonNullable<operations["searchPlaces"]["parameters"]["query"]>,
   options: RequestOptions = {},
 ): Promise<Result<operations["searchPlaces"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/places/search", query, secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/places/search",
+    query,
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * The town or city the caller is in, for the weather.
  *
- * `GET /api/places/here`, with the device's secret.
+ * `GET /api/places/here`, with the device's token (or, with none, its secret).
  */
 export function locatePlace(
   client: Client,
   query: NonNullable<operations["locatePlace"]["parameters"]["query"]> = {},
   options: RequestOptions = {},
 ): Promise<Result<operations["locatePlace"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/places/here", query, secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/places/here",
+    query,
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * Where a postcode is, for a postcode the owner typed.
  *
- * `GET /api/postcodes/lookup`, with the device's secret.
+ * `GET /api/postcodes/lookup`, with the device's token (or, with none, its secret).
  */
 export function lookupPostcode(
   client: Client,
   query: NonNullable<operations["lookupPostcode"]["parameters"]["query"]>,
   options: RequestOptions = {},
 ): Promise<Result<operations["lookupPostcode"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/postcodes/lookup", query, secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/postcodes/lookup",
+    query,
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * The UK postcodes or US ZIP codes nearest a position, such as the one a phone finds for itself.
  *
- * `POST /api/postcodes/near`, with the device's secret.
+ * `POST /api/postcodes/near`, with the device's token (or, with none, its secret).
  */
 export function nearPostcodes(
   client: Client,
   body: operations["nearPostcodes"]["requestBody"]["content"]["application/json"],
   options: RequestOptions = {},
 ): Promise<Result<operations["nearPostcodes"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "POST", path: "/api/postcodes/near", body, secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "POST",
+    path: "/api/postcodes/near",
+    body,
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * The stations and stops nearest a position, to show departures from.
  *
- * `GET /api/stops/near`, with the device's secret.
+ * `GET /api/stops/near`, with the device's token (or, with none, its secret).
  */
 export function stopsNear(
   client: Client,
   query: NonNullable<operations["stopsNear"]["parameters"]["query"]>,
   options: RequestOptions = {},
 ): Promise<Result<operations["stopsNear"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/stops/near", query, secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/stops/near",
+    query,
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * An access token for the owner's Spotify, for a touchscreen.
  *
- * `GET /api/devices/spotify/token`, with the device's secret.
+ * `GET /api/devices/spotify/token`, with the device's token (or, with none, its secret).
  */
 export function getSpotifyToken(
   client: Client,
   options: RequestOptions = {},
 ): Promise<Result<operations["getSpotifyToken"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/devices/spotify/token", secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/devices/spotify/token",
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * Whether the touchscreen has a Spotify Soloist API key saved.
  *
- * `GET /api/devices/soloist`, with the device's secret.
+ * `GET /api/devices/soloist`, with the device's token (or, with none, its secret).
  */
 export function getSoloistKeyStatus(
   client: Client,
   options: RequestOptions = {},
 ): Promise<Result<operations["getSoloistKeyStatus"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/devices/soloist", secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/devices/soloist",
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * The touchscreen's Spotify Soloist API key.
  *
- * `GET /api/devices/soloist/key`, with the device's secret.
+ * `GET /api/devices/soloist/key`, with the device's token (or, with none, its secret).
  */
 export function getSoloistKey(
   client: Client,
   options: RequestOptions = {},
 ): Promise<Result<operations["getSoloistKey"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/devices/soloist/key", secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/devices/soloist/key",
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * A Tailscale auth key the touchscreen joins the admin's tailnet with.
  *
- * `POST /api/devices/tailscale/key`, with the device's secret.
+ * `POST /api/devices/tailscale/key`, with the device's token (or, with none, its secret).
  */
 export function issueTailscaleKey(
   client: Client,
   options: RequestOptions = {},
 ): Promise<Result<operations["issueTailscaleKey"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "POST", path: "/api/devices/tailscale/key", secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "POST",
+    path: "/api/devices/tailscale/key",
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * A Spotify sign-in a touchscreen hands to a phone, by a code to scan.
  *
- * `POST /api/devices/spotify/sign-ins`, with the device's secret.
+ * `POST /api/devices/spotify/sign-ins`, with the device's token (or, with none, its secret).
  */
 export function createSpotifySignIn(
   client: Client,
@@ -333,6 +480,7 @@ export function createSpotifySignIn(
     path: "/api/devices/spotify/sign-ins",
     body,
     secret: true,
+    token: true,
     json: true,
   });
 }
@@ -340,7 +488,7 @@ export function createSpotifySignIn(
 /**
  * What Spotify answered a touchscreen's sign-in, once the phone is back.
  *
- * `GET /api/devices/spotify/sign-ins/{id}`, with the device's secret.
+ * `GET /api/devices/spotify/sign-ins/{id}`, with the device's token (or, with none, its secret).
  */
 export function getSpotifySignIn(
   client: Client,
@@ -352,6 +500,7 @@ export function getSpotifySignIn(
     method: "GET",
     path: `/api/devices/spotify/sign-ins/${encodeURIComponent(path.id)}`,
     secret: true,
+    token: true,
     json: true,
   });
 }
@@ -359,81 +508,125 @@ export function getSpotifySignIn(
 /**
  * Where a touchscreen's setup stands, for it and its owner's phone alike.
  *
- * `GET /api/devices/setup`, with the device's secret.
+ * `GET /api/devices/setup`, with the device's token (or, with none, its secret).
  */
 export function getSetup(
   client: Client,
   query: NonNullable<operations["getSetup"]["parameters"]["query"]> = {},
   options: RequestOptions = {},
 ): Promise<Result<operations["getSetup"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/devices/setup", query, secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/devices/setup",
+    query,
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * What a touchscreen tells the server of its own setup.
  *
- * `PUT /api/devices/setup`, with the device's secret.
+ * `PUT /api/devices/setup`, with the device's token (or, with none, its secret).
  */
 export function reportSetup(
   client: Client,
   body: operations["reportSetup"]["requestBody"]["content"]["application/json"],
   options: RequestOptions = {},
 ): Promise<Result<operations["reportSetup"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "PUT", path: "/api/devices/setup", body, secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "PUT",
+    path: "/api/devices/setup",
+    body,
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * What the owner's account has linked.
  *
- * `GET /api/devices/account`, with the device's secret.
+ * `GET /api/devices/account`, with the device's token (or, with none, its secret).
  */
 export function getAccount(
   client: Client,
   options: RequestOptions = {},
 ): Promise<Result<operations["getAccount"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/devices/account", secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/devices/account",
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * The device's weather.
  *
- * `GET /api/devices/weather`, with the device's secret.
+ * `GET /api/devices/weather`, with the device's token (or, with none, its secret).
  */
 export function getWeather(
   client: Client,
   options: RequestOptions = {},
 ): Promise<Result<operations["getWeather"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/devices/weather", secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/devices/weather",
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * The device's live arrivals.
  *
- * `GET /api/devices/arrivals`, with the device's secret.
+ * `GET /api/devices/arrivals`, with the device's token (or, with none, its secret).
  */
 export function getArrivals(
   client: Client,
   options: RequestOptions = {},
 ): Promise<Result<operations["getArrivals"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/devices/arrivals", secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/devices/arrivals",
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * The device's nearby bikes and scooters.
  *
- * `GET /api/devices/bikes`, with the device's secret.
+ * `GET /api/devices/bikes`, with the device's token (or, with none, its secret).
  */
 export function getBikes(
   client: Client,
   options: RequestOptions = {},
 ): Promise<Result<operations["getBikes"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/devices/bikes", secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/devices/bikes",
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * The map round the device's bike-share position.
  *
- * The address of the map archive `GET /api/devices/bikes/map`, for a PMTiles reader to read in byte ranges (Range) with the device's secret (Authorization), which it sends as one of its own headers.
+ * The address of the map archive `GET /api/devices/bikes/map`, for a PMTiles reader to read in byte ranges (Range) with the device's token (or, with none, its secret) as Authorization, which it sends as one of its own headers.
  */
 export function getBikesMapUrl(baseUrl: string | URL): URL {
   return url(baseUrl, "/api/devices/bikes/map", {});
@@ -442,19 +635,26 @@ export function getBikesMapUrl(baseUrl: string | URL): URL {
 /**
  * The device's notices.
  *
- * `GET /api/devices/notices`, with the device's secret.
+ * `GET /api/devices/notices`, with the device's token (or, with none, its secret).
  */
 export function getNotices(
   client: Client,
   options: RequestOptions = {},
 ): Promise<Result<operations["getNotices"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/devices/notices", secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/devices/notices",
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * The device's weather, arrivals, notices and podcasts, live.
  *
- * The address of the event stream `GET /api/devices/feed`, to read with fetch and the device's secret (Authorization), which EventSource can't send.
+ * The address of the event stream `GET /api/devices/feed`, to read with fetch and the device's token (or, with none, its secret) as Authorization, which EventSource can't send.
  */
 export function getFeedUrl(baseUrl: string | URL): URL {
   return url(baseUrl, "/api/devices/feed", {});
@@ -463,19 +663,26 @@ export function getFeedUrl(baseUrl: string | URL): URL {
 /**
  * The device's podcasts.
  *
- * `GET /api/devices/podcasts`, with the device's secret.
+ * `GET /api/devices/podcasts`, with the device's token (or, with none, its secret).
  */
 export function getPodcasts(
   client: Client,
   options: RequestOptions = {},
 ): Promise<Result<operations["getPodcasts"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/devices/podcasts", secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/devices/podcasts",
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * What to play for one episode, and where the owner left it.
  *
- * `GET /api/devices/podcasts/{podcast_id}/episodes/{episode_id}`, with the device's secret.
+ * `GET /api/devices/podcasts/{podcast_id}/episodes/{episode_id}`, with the device's token (or, with none, its secret).
  */
 export function getPodcastPlayback(
   client: Client,
@@ -487,6 +694,7 @@ export function getPodcastPlayback(
     method: "GET",
     path: `/api/devices/podcasts/${encodeURIComponent(path.podcast_id)}/episodes/${encodeURIComponent(path.episode_id)}`,
     secret: true,
+    token: true,
     json: true,
   });
 }
@@ -494,7 +702,7 @@ export function getPodcastPlayback(
 /**
  * Save where the owner is in an episode, to NRK.
  *
- * `PUT /api/devices/podcasts/{podcast_id}/episodes/{episode_id}/progress`, with the device's secret.
+ * `PUT /api/devices/podcasts/{podcast_id}/episodes/{episode_id}/progress`, with the device's token (or, with none, its secret).
  */
 export function putPodcastProgress(
   client: Client,
@@ -508,6 +716,7 @@ export function putPodcastProgress(
     path: `/api/devices/podcasts/${encodeURIComponent(path.podcast_id)}/episodes/${encodeURIComponent(path.episode_id)}/progress`,
     body,
     secret: true,
+    token: true,
     json: false,
   });
 }
@@ -515,7 +724,7 @@ export function putPodcastProgress(
 /**
  * The touchscreens a clip can be sent to.
  *
- * `GET /api/devices/clips/recipients`, with the device's secret.
+ * `GET /api/devices/clips/recipients`, with the device's token (or, with none, its secret).
  */
 export function listClipRecipients(
   client: Client,
@@ -526,6 +735,7 @@ export function listClipRecipients(
     method: "GET",
     path: "/api/devices/clips/recipients",
     secret: true,
+    token: true,
     json: true,
   });
 }
@@ -533,32 +743,47 @@ export function listClipRecipients(
 /**
  * The touchscreen's inbox of clips.
  *
- * `GET /api/devices/clips`, with the device's secret.
+ * `GET /api/devices/clips`, with the device's token (or, with none, its secret).
  */
 export function listClips(
   client: Client,
   options: RequestOptions = {},
 ): Promise<Result<operations["listClips"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/devices/clips", secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/devices/clips",
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * Send a voice or video clip to one or more touchscreens.
  *
- * `POST /api/devices/clips`, with the device's secret.
+ * `POST /api/devices/clips`, with the device's token (or, with none, its secret).
  */
 export function sendClip(
   client: Client,
   form: Omit<operations["sendClip"]["requestBody"]["content"]["multipart/form-data"], "file"> & { readonly file: Blob },
   options: RequestOptions = {},
 ): Promise<Result<operations["sendClip"]["responses"][201]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "POST", path: "/api/devices/clips", form, secret: true, json: true });
+  return request(client, {
+    ...options,
+    method: "POST",
+    path: "/api/devices/clips",
+    form,
+    secret: true,
+    token: true,
+    json: true,
+  });
 }
 
 /**
  * A clip's file, to play.
  *
- * `GET /api/devices/clips/{id}/media`, with the device's secret.
+ * `GET /api/devices/clips/{id}/media`, with the device's token (or, with none, its secret).
  */
 export function getClipMedia(
   client: Client,
@@ -570,6 +795,7 @@ export function getClipMedia(
     method: "GET",
     path: `/api/devices/clips/${encodeURIComponent(path.id)}/media`,
     secret: true,
+    token: true,
     json: false,
     blob: true,
   });
@@ -578,7 +804,7 @@ export function getClipMedia(
 /**
  * Mark a clip in the inbox heard.
  *
- * `POST /api/devices/clips/{id}/heard`, with the device's secret.
+ * `POST /api/devices/clips/{id}/heard`, with the device's token (or, with none, its secret).
  */
 export function markClipHeard(
   client: Client,
@@ -590,6 +816,7 @@ export function markClipHeard(
     method: "POST",
     path: `/api/devices/clips/${encodeURIComponent(path.id)}/heard`,
     secret: true,
+    token: true,
     json: false,
   });
 }
@@ -597,7 +824,7 @@ export function markClipHeard(
 /**
  * Delete a clip from the inbox.
  *
- * `DELETE /api/devices/clips/{id}`, with the device's secret.
+ * `DELETE /api/devices/clips/{id}`, with the device's token (or, with none, its secret).
  */
 export function deleteClip(
   client: Client,
@@ -609,6 +836,7 @@ export function deleteClip(
     method: "DELETE",
     path: `/api/devices/clips/${encodeURIComponent(path.id)}`,
     secret: true,
+    token: true,
     json: false,
   });
 }
@@ -634,7 +862,14 @@ export function listAdminDevices(
   client: Client,
   options: RequestOptions = {},
 ): Promise<Result<operations["listAdminDevices"]["responses"][200]["content"]["application/json"]>> {
-  return request(client, { ...options, method: "GET", path: "/api/admin/devices", secret: false, json: true });
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/admin/devices",
+    secret: false,
+    token: false,
+    json: true,
+  });
 }
 
 /**
@@ -654,6 +889,7 @@ export function setTouchscreenUpdateChannel(
     path: `/api/admin/devices/${encodeURIComponent(path.device_id)}/update-channel`,
     body,
     secret: false,
+    token: false,
     json: true,
   });
 }
@@ -719,6 +955,7 @@ export function getSetupWizard(
     method: "GET",
     path: `/device/${encodeURIComponent(path.device_id)}/setup/wizard`,
     secret: false,
+    token: false,
     json: true,
   });
 }
@@ -740,6 +977,7 @@ export function retrySetupWizard(
     path: `/device/${encodeURIComponent(path.device_id)}/setup/wizard`,
     body,
     secret: false,
+    token: false,
     json: true,
   });
 }
@@ -761,6 +999,7 @@ export function setupSpotifySignIn(
     path: `/device/${encodeURIComponent(path.device_id)}/setup/api/spotify`,
     body,
     secret: false,
+    token: false,
     json: true,
   });
 }
@@ -782,6 +1021,7 @@ export function saveSetupSoloistKey(
     path: `/device/${encodeURIComponent(path.device_id)}/setup/api/soloist-key`,
     body,
     secret: false,
+    token: false,
     json: false,
   });
 }
@@ -801,6 +1041,7 @@ export function getSetupLocation(
     method: "GET",
     path: `/device/${encodeURIComponent(path.device_id)}/setup/api/location`,
     secret: false,
+    token: false,
     json: true,
   });
 }
@@ -822,6 +1063,7 @@ export function setupPostcodesNear(
     path: `/device/${encodeURIComponent(path.device_id)}/setup/api/location/near`,
     body,
     secret: false,
+    token: false,
     json: true,
   });
 }
@@ -843,6 +1085,7 @@ export function findSetupPostcode(
     path: `/device/${encodeURIComponent(path.device_id)}/setup/api/location/postcode`,
     body,
     secret: false,
+    token: false,
     json: true,
   });
 }
@@ -864,6 +1107,7 @@ export function saveSetupLocation(
     path: `/device/${encodeURIComponent(path.device_id)}/setup/api/location/save`,
     body,
     secret: false,
+    token: false,
     json: true,
   });
 }
@@ -885,6 +1129,7 @@ export function skipSetupLocation(
     path: `/device/${encodeURIComponent(path.device_id)}/setup/api/location/skip`,
     body,
     secret: false,
+    token: false,
     json: false,
   });
 }

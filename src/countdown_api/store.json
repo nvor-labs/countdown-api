@@ -647,6 +647,52 @@
         "x-examples": ["touchscreen.json"]
       }
     },
+    "/api/devices/oauth-client": {
+      "post": {
+        "operationId": "createDeviceOAuthClient",
+        "summary": "The device's own OAuth client, made once it has an owner.",
+        "description": "A device that someone owns gets an OAuth client of its own in Pocket ID (DeviceOAuthClient), so that it can send a short-lived token (deviceOAuth) where it sent its secret. The server makes the client inside this request, with the secret the request carries as the client's secret: it keeps only the secret's hash, so no other request could make the client, and the device has nothing new to keep but the client's ID. Asking again answers the same client and makes nothing new. A device asks while it has no client: a touchscreen waiting to be paired, in a loop (409 until it has an owner); an e-paper screen, before each poll for its frame; and a device that was paired before it could ask, when it next starts. A touchscreen that has asked isn't paired, as far as it or its owner's phone is told, until its client is made. It takes the secret alone, never a token. A server with no OAuth set up makes no clients (404, as a server from before this route answers), and its devices carry on with their secrets. Every answer, a refusal too, is `Cache-Control: no-store`.",
+        "security": [
+          {
+            "deviceSecret": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The device's client, made by this call or an earlier one, with the device's secret as its own.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`, as on every answer of this route.",
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/$defs/DeviceOAuthClient"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A missing or unknown secret; a token isn't taken here."
+          },
+          "404": {
+            "description": "This server has no OAuth set up, so it makes no clients; the device carries on with its secret."
+          },
+          "409": {
+            "description": "The device isn't paired yet, so it has no owner, and gets no client until it has one."
+          },
+          "503": {
+            "description": "Pocket ID couldn't make the client; try again after Retry-After."
+          }
+        },
+        "x-examples": ["device_oauth_client.json"]
+      }
+    },
     "/api/frame": {
       "post": {
         "operationId": "pollFrame",
@@ -655,6 +701,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -712,6 +761,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "requestBody": {
@@ -752,6 +804,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -823,6 +878,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -886,6 +944,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -1031,6 +1092,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -1090,6 +1154,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -1149,6 +1216,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -1225,6 +1295,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -1317,6 +1390,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "requestBody": {
@@ -1394,6 +1470,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -1483,6 +1562,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "responses": {
@@ -1523,6 +1605,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "responses": {
@@ -1554,6 +1639,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "responses": {
@@ -1597,6 +1685,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "responses": {
@@ -1646,6 +1737,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "requestBody": {
@@ -1690,6 +1784,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -1731,6 +1828,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -1777,6 +1877,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "requestBody": {
@@ -1821,6 +1924,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "responses": {
@@ -1852,6 +1958,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "responses": {
@@ -1886,6 +1995,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "responses": {
@@ -1920,6 +2032,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "responses": {
@@ -1954,6 +2069,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -2050,6 +2168,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "responses": {
@@ -2084,6 +2205,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "responses": {
@@ -2117,6 +2241,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "responses": {
@@ -2151,6 +2278,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -2209,6 +2339,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -2270,6 +2403,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "responses": {
@@ -2304,6 +2440,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "requestBody": {
@@ -2360,6 +2499,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "responses": {
@@ -2394,6 +2536,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -2450,6 +2595,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -2490,6 +2638,9 @@
         "security": [
           {
             "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
           }
         ],
         "parameters": [
@@ -2588,7 +2739,7 @@
       "put": {
         "operationId": "setTouchscreenUpdateChannel",
         "summary": "Set which releases a touchscreen's updater installs.",
-        "description": "Moves a touchscreen to an update channel (UpdateChannel), paired or not; its config (getConfig) answers the new one from then on, which is where its updater reads it. Setting the channel it is on already is a 200 and changes nothing. Answers the touchscreen as listAdminDevices lists it.",
+        "description": "Moves a touchscreen to an update channel (UpdateChannel), paired or not; its config (getConfig) answers the new one from then on, which is where its updater reads it. Setting the channel it is on already is a 200 and changes nothing. Answers the touchscreen as listAdminDevices lists it. As well as an admin's login, it takes Devi's token from Pocket ID as Authorization: Bearer <token>: Devi, the admin's own app, moves a touchscreen between channels from its server, where no one is signed in, with a `client_credentials` token for its own client and the devices' API as its audience. A request with an Authorization header is judged by its token alone, and no login is read.",
         "parameters": [
           {
             "name": "device_id",
@@ -2624,10 +2775,10 @@
             "description": "A body that isn't an UpdateChannelChange."
           },
           "401": {
-            "description": "No login."
+            "description": "No login; or, with an Authorization header, a token that doesn't check out."
           },
           "403": {
-            "description": "Signed in, but not as an admin."
+            "description": "Signed in, but not as an admin; or a token for a client that isn't Devi's."
           },
           "404": {
             "description": "No such device."
@@ -3566,15 +3717,27 @@
       "type": "http",
       "scheme": "bearer",
       "description": "The secret the device registered with (DeviceRegistration), as Authorization: Bearer <secret>."
+    },
+    "deviceOAuth": {
+      "type": "http",
+      "scheme": "bearer",
+      "bearerFormat": "JWT",
+      "description": "An access token from Pocket ID for the device's own OAuth client (createDeviceOAuthClient), as Authorization: Bearer <token>. The device asks Pocket ID's token endpoint for one with the `client_credentials` grant: its client's ID as `client_id`, its secret as `client_secret`, and the address of this API as `resource`, which is the token's audience. The token is a JWT that lasts about an hour, so the device asks for a new one before it runs out. The server checks its signature, issuer, audience and expiry, and its client says which device it is. One that doesn't check out, or whose client is no device's, is a 401, as a missing or unknown secret is."
     }
   },
   "internal": {
-    "description": "Only the providers call it, at BROKER_INTERNAL_URL: the broker's own on the compose network, by its container's name, and countdown's, which run on the host's network, on the broker's internal port (5001), published on the host's loopback only, which answers nothing but /internal. Every public name the broker is served on answers 404 for /internal, and it sends no CORS headers. Every route takes `Authorization: Bearer <INTERNAL_API_TOKEN>` (internalToken) and nothing else: 401 `unauthorized` without it or with another, and 503 for every request while the broker has no token set, so an empty one is never the key. Every answer, a refusal or a 404 included, is `Cache-Control: no-store`. A route that answers a device's data says by its 404 `not_linked` that the device's owner hasn't linked the service, which a provider tells apart from a route that isn't there (a broker older than it, a 404 with no such error).",
+    "description": "Only the providers call it, at BROKER_INTERNAL_URL: the broker's own on the compose network, by its container's name, and countdown's, which run on the host's network, on the broker's internal port (5001), published on the host's loopback only, which answers nothing but /internal. Every public name the broker is served on answers 404 for /internal, and it sends no CORS headers. Every route takes a bearer and nothing else, one of two: `Authorization: Bearer <INTERNAL_API_TOKEN>` (internalToken), the one secret every provider shares, or a token from Pocket ID for the calling provider's own client (internalOAuth), which opens that provider's routes and no other's. 401 `unauthorized` without a bearer or with one that is neither, and 503 while the broker has nothing set to check the bearer against, so an empty one is never the key. Every answer, a refusal or a 404 included, is `Cache-Control: no-store`. A route that answers a device's data says by its 404 `not_linked` that the device's owner hasn't linked the service, which a provider tells apart from a route that isn't there (a broker older than it, a 404 with no such error).",
     "securitySchemes": {
       "internalToken": {
         "type": "http",
         "scheme": "bearer",
         "description": "INTERNAL_API_TOKEN, a secret the broker and its providers share, as Authorization: Bearer <token>. The login's headers (Remote-*, X-Authentik-*) prove nothing here and are never read."
+      },
+      "internalOAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "An access token from Pocket ID for the calling provider's own OAuth client, as Authorization: Bearer <token>. The provider asks Pocket ID's token endpoint for one with the `client_credentials` grant and the internal API's audience as `resource`; it is a JWT that lasts about an hour. The broker checks its signature, issuer, audience and expiry, and that its client is the one set for the provider whose route it is (the route's `x-provider`): a token for another provider's client, or for a device's, is refused. The login's headers prove nothing here either."
       }
     },
     "paths": {
@@ -3587,6 +3750,9 @@
           "security": [
             {
               "internalToken": []
+            },
+            {
+              "internalOAuth": []
             }
           ],
           "responses": {
@@ -3642,6 +3808,9 @@
           "security": [
             {
               "internalToken": []
+            },
+            {
+              "internalOAuth": []
             }
           ],
           "responses": {
@@ -3697,6 +3866,9 @@
           "security": [
             {
               "internalToken": []
+            },
+            {
+              "internalOAuth": []
             }
           ],
           "responses": {
@@ -3752,6 +3924,9 @@
           "security": [
             {
               "internalToken": []
+            },
+            {
+              "internalOAuth": []
             }
           ],
           "responses": {
@@ -3807,6 +3982,9 @@
           "security": [
             {
               "internalToken": []
+            },
+            {
+              "internalOAuth": []
             }
           ],
           "responses": {
@@ -3862,6 +4040,9 @@
           "security": [
             {
               "internalToken": []
+            },
+            {
+              "internalOAuth": []
             }
           ],
           "parameters": [
@@ -3970,6 +4151,9 @@
           "security": [
             {
               "internalToken": []
+            },
+            {
+              "internalOAuth": []
             }
           ],
           "responses": {
@@ -4025,6 +4209,9 @@
           "security": [
             {
               "internalToken": []
+            },
+            {
+              "internalOAuth": []
             }
           ],
           "parameters": [
@@ -4816,6 +5003,19 @@
         }
       },
       "required": ["device_id"]
+    },
+    "DeviceOAuthClient": {
+      "description": "What POST /api/devices/oauth-client answers: the device's own OAuth client in Pocket ID, by its ID alone. The client's secret is the secret the device registered with, which the device has and the server never keeps.",
+      "type": "object",
+      "properties": {
+        "client_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The client's ID, which the device keeps and sends to Pocket ID as `client_id` when it asks for a token (deviceOAuth). The same however often the device asks: `screen-` and the device's id."
+        }
+      },
+      "required": ["client_id"]
     },
     "FrameReport": {
       "description": "What POST /api/frame takes: what an e-paper screen measured and logged since its last poll. Both are optional, and the broker forwards them as they are (the metrics to VictoriaMetrics, the logs to VictoriaLogs); a report it can't forward never fails the poll.",

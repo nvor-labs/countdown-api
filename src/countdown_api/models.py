@@ -1530,6 +1530,22 @@ DeviceArrivals or `notices` with a DeviceNotices, or `podcasts` with a StoredPod
 """
 
 
+class DeviceOAuthClient(BaseModel):
+    """The ``DeviceOAuthClient`` object.
+
+    What POST /api/devices/oauth-client answers: the device's own OAuth client in Pocket ID, by its ID
+    alone. The client's secret is the secret the device registered with, which the device has and the
+    server never keeps.
+    """
+
+    client_id: Annotated[str, Field(min_length=1, max_length=128)] = Field(
+        description=(
+            "The client's ID, which the device keeps and sends to Pocket ID as `client_id` when it asks for a token "
+            "(deviceOAuth). The same however often the device asks: `screen-` and the device's id."
+        ),
+    )
+
+
 class DeviceRegistered(BaseModel):
     """What POST /api/devices/register answers."""
 
