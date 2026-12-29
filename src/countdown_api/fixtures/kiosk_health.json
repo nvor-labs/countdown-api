@@ -33,6 +33,8 @@
     "update_failure": null,
     "serial": "10000000a1b2c3d4",
     "tailscale_node_id": "nExample4CNTRL",
+    "tailscale_name": "the-max-mix-2.example.ts.net",
+    "registry_device_id": "a1b2c3d4e5f6",
     "status": {
       "spotify_signed_in": true,
       "player_ready": true,
