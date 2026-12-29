@@ -48,11 +48,13 @@
     },
     "vitals": {
       "cpu_temp_c": 61.3,
+      "cpu_percent": 37.5,
       "throttled": false,
       "under_voltage": true,
       "uptime_s": 432010,
       "disk_free_mb": 20480,
       "memory_available_mb": 5120,
+      "memory_total_mb": 8443,
       "wifi_rssi_dbm": -58
     },
     "errors": [

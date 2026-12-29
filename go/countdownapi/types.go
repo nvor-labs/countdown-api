@@ -750,6 +750,27 @@ func (e PodcastPlaybackFormat) Valid() bool {
 	}
 }
 
+// Defines values for ProviderStateAPI.
+const (
+	ProviderStateAPIBackingOff ProviderStateAPI = "backing_off"
+	ProviderStateAPIFailing    ProviderStateAPI = "failing"
+	ProviderStateAPIOk         ProviderStateAPI = "ok"
+)
+
+// Valid indicates whether the value is a known member of the ProviderStateAPI enum.
+func (e ProviderStateAPI) Valid() bool {
+	switch e {
+	case ProviderStateAPIBackingOff:
+		return true
+	case ProviderStateAPIFailing:
+		return true
+	case ProviderStateAPIOk:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SetupErrorError.
 const (
 	SetupErrorErrorInvalid      SetupErrorError = "invalid"
@@ -1232,6 +1253,27 @@ type AdminTouchscreen struct {
 
 // AlbumArt An image file's own bytes (a JPEG, as the music service serves it).
 type AlbumArt = openapi_types.File
+
+// APICalls A provider's calls to the API it is for since it started, counted by how each ended. Calls to countdown's own internal API, to a model or for a picture aren't counted.
+type APICalls struct {
+	// NoAnswer It timed out, or couldn't connect.
+	NoAnswer int `json:"no_answer"`
+
+	// Refused Any other 4xx, such as a bad key.
+	Refused int `json:"refused"`
+
+	// ServerError A 5xx, after the retries the session makes by itself.
+	ServerError int `json:"server_error"`
+
+	// Since When the provider started, in UTC.
+	Since time.Time `json:"since"`
+
+	// Throttled A 429, or what that API says instead (GitHub's 403).
+	Throttled int `json:"throttled"`
+
+	// Worked An answer below 400, or a 404, by which the API says that there is no such thing.
+	Worked int `json:"worked"`
+}
 
 // Arrivals The arrivals panel (bus, train and tram stops).
 type Arrivals struct {
@@ -2140,6 +2182,9 @@ type KioskUpdateFailureResult string
 
 // KioskVitals A touchscreen kiosk's Raspberry Pi, as it was when it reported. Each is null when it couldn't be read, so one that fails never costs the rest.
 type KioskVitals struct {
+	// CPUPercent How busy the processor has been on average since the last report, 0 to 100. Left out by a kiosk from before it.
+	CPUPercent *float64 `json:"cpu_percent"`
+
 	// CPUTempC The processor's temperature, in degrees Celsius. A Pi starts slowing itself down at 80.
 	CPUTempC *float64 `json:"cpu_temp_c"`
 
@@ -2148,6 +2193,9 @@ type KioskVitals struct {
 
 	// MemoryAvailableMb The memory a program could still take (Linux's MemAvailable), in megabytes (1,000,000 bytes).
 	MemoryAvailableMb *int `json:"memory_available_mb"`
+
+	// MemoryTotalMb All the memory the Pi has (Linux's MemTotal), in megabytes (1,000,000 bytes). Left out by a kiosk from before it.
+	MemoryTotalMb *int `json:"memory_total_mb"`
 
 	// Throttled Whether the Pi is slowed down right now (bit 2 of `vcgencmd get_throttled`), not whether it has been since it started.
 	Throttled *bool `json:"throttled"`
@@ -2553,6 +2601,39 @@ type Postcode struct {
 	// Region The English region ("London", "South East"); null outside England.
 	Region *string `json:"region"`
 }
+
+// ProviderState How a provider is, as of its last run. It publishes this after every run to the MQTT topic v1/providers/<provider>/state, as JSON, QoS 1, retained, kept 7 days. It isn't in Redis. It says how the provider is and never what it fetches: no subscribed ID, place or URL.
+type ProviderState struct {
+	// API How its API is, after each run the first of these that fits: backing_off while waiting_until is still to come; as it was, if the run made no calls; failing if none of its calls worked; and otherwise ok. Backing off isn't failing.
+	API ProviderStateAPI `json:"api"`
+
+	// Calls A provider's calls to the API it is for since it started, counted by how each ended. Calls to countdown's own internal API, to a model or for a picture aren't counted.
+	Calls APICalls `json:"calls"`
+
+	// IntervalS How far apart its runs are now, in seconds.
+	IntervalS float64 `json:"interval_s"`
+
+	// Provider Its ID, such as tfl.
+	Provider string `json:"provider"`
+
+	// RanAt When its last run began, in UTC.
+	RanAt time.Time `json:"ran_at"`
+
+	// Source The subscription source it reads (tfl, postcode; see `sources`), or null if it always runs.
+	Source *string `json:"source"`
+
+	// Subscriptions Of its source's subscriptions, how many it covers and so fetches for. 0 is asleep; null if it always runs.
+	Subscriptions *int `json:"subscriptions"`
+
+	// TookS How long that run took, in seconds.
+	TookS float64 `json:"took_s"`
+
+	// WaitingUntil Until when it leaves the API alone, in UTC, or null. Never null while api is backing_off.
+	WaitingUntil *time.Time `json:"waiting_until"`
+}
+
+// ProviderStateAPI How its API is, after each run the first of these that fits: backing_off while waiting_until is still to come; as it was, if the run made no calls; failing if none of its calls worked; and otherwise ok. Backing off isn't failing.
+type ProviderStateAPI string
 
 // RenderJobs v1:render:jobs, device ids, newest first (LPUSH; the workers BRPOP the oldest).
 type RenderJobs = []DeviceID

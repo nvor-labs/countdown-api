@@ -326,6 +326,88 @@ def test_a_health_report_the_contract_does_not_allow_is_refused(change: dict[str
         check_model("KioskHealthReport", {**STATUS_REPORT, **change})
 
 
+def test_a_kiosks_health_report_has_its_cpu_and_its_whole_memory_or_neither() -> None:
+    vitals = STATUS_REPORT["vitals"]
+    report = check("KioskHealthReport", STATUS_REPORT)
+    assert 0 <= report.vitals.cpu_percent <= 100
+    assert report.vitals.memory_total_mb >= report.vitals.memory_available_mb
+    # A kiosk from before them sends neither, and its report is taken all the same; null is one it couldn't read.
+    for name in ("cpu_percent", "memory_total_mb"):
+        without = {key: value for key, value in vitals.items() if key != name}
+        assert getattr(check("KioskHealthReport", {**STATUS_REPORT, "vitals": without}).vitals, name) is None
+        unread = {**vitals, name: None}
+        assert getattr(check("KioskHealthReport", {**STATUS_REPORT, "vitals": unread}).vitals, name) is None
+
+
+PROVIDER_STATES = {name: state for name, state in fixtures.load("provider_states.json").items() if name != "about"}
+
+
+def test_there_is_a_provider_state_of_each_kind() -> None:
+    assert sorted(PROVIDER_STATES) == ["always_running", "asleep", "backing_off", "failing", "ok"]
+    states = {name: check("ProviderState", state) for name, state in PROVIDER_STATES.items()}
+    assert (states["ok"].api, states["failing"].api, states["backing_off"].api) == ("ok", "failing", "backing_off")
+    assert states["ok"].subscriptions > 0
+    assert states["ok"].waiting_until is None
+    assert states["failing"].calls.refused + states["failing"].calls.server_error > 0
+    assert states["backing_off"].waiting_until > states["backing_off"].ran_at
+    assert states["backing_off"].calls.throttled > 0
+    assert (states["asleep"].source, states["asleep"].subscriptions) == ("postcode", 0)
+    assert (states["always_running"].source, states["always_running"].subscriptions) == (None, None)
+    for state in states.values():
+        assert state.source is None or state.source in keys.SOURCES
+        assert state.calls.since <= state.ran_at
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param({"api": "down"}, id="unknown-api"),
+        # What went wrong is in the provider's own logs: an error's text could name a place.
+        pytest.param({"problem": "429"}, id="a-problem"),
+        pytest.param({"provider": "TfL"}, id="a-provider-in-capitals"),
+        pytest.param({"provider": "a" * 41}, id="too-long-a-provider"),
+        pytest.param({"provider": "tfl/../x"}, id="a-path-for-a-provider"),
+        pytest.param({"subscriptions": -1}, id="negative-subscriptions"),
+        pytest.param({"calls": {**PROVIDER_STATES["ok"]["calls"], "worked": -1}}, id="negative-calls"),
+        pytest.param({"calls": {**PROVIDER_STATES["ok"]["calls"], "cached": 1}}, id="another-kind-of-call"),
+    ],
+)
+def test_a_provider_state_the_contract_does_not_allow_is_refused(change: dict[str, Any]) -> None:
+    jsonschema = pytest.importorskip("jsonschema")
+    state = {**PROVIDER_STATES["ok"], **change}
+    with pytest.raises(jsonschema.ValidationError):
+        check_schema("ProviderState", state)
+    with pytest.raises(ValidationError):
+        check_model("ProviderState", state)
+
+
+@pytest.mark.parametrize("name", sorted(PROVIDER_STATES["ok"]))
+def test_a_provider_state_says_all_of_it(name: str) -> None:
+    jsonschema = pytest.importorskip("jsonschema")
+    state = {key: value for key, value in PROVIDER_STATES["ok"].items() if key != name}
+    with pytest.raises(jsonschema.ValidationError):
+        check_schema("ProviderState", state)
+    with pytest.raises(ValidationError):
+        check_model("ProviderState", state)
+
+
+@pytest.mark.parametrize("name", sorted(PROVIDER_STATES["ok"]["calls"]))
+def test_a_providers_calls_say_all_of_it(name: str) -> None:
+    jsonschema = pytest.importorskip("jsonschema")
+    calls = {key: value for key, value in PROVIDER_STATES["ok"]["calls"].items() if key != name}
+    with pytest.raises(jsonschema.ValidationError):
+        check_schema("ApiCalls", calls)
+    with pytest.raises(ValidationError):
+        check_model("ApiCalls", calls)
+
+
+def test_a_provider_that_backs_off_says_until_when() -> None:
+    # The schema's alone to hold: neither the models nor the Go types tie one field to another.
+    jsonschema = pytest.importorskip("jsonschema")
+    with pytest.raises(jsonschema.ValidationError):
+        check_schema("ProviderState", {**PROVIDER_STATES["backing_off"], "waiting_until": None})
+
+
 TOUCHSCREEN = fixtures.load("touchscreen.json")
 
 
