@@ -220,8 +220,10 @@ of `paths` (countdown-server's contract test) doesn't see them.
 Every route takes a bearer, one of two: `Authorization: Bearer <INTERNAL_API_TOKEN>`
 (`internal.securitySchemes.internalToken`), which every provider shares, or a token from Pocket ID for the calling
 provider's own client (`internal.securitySchemes.internalOAuth`, a JWT), which opens that provider's routes and no
-other's. 401 `unauthorized` without either, and 503 while the broker has nothing set to check the bearer against. Every
-answer is `Cache-Control: no-store`, and every refusal an `InternalError`. Only the providers reach it: the broker's own on the compose network, countdown's on the
+other's. 401 `unauthorized` without either (a Pocket ID token that doesn't check out for the internal API is neither,
+a device's among them), 403 `forbidden` for a Pocket ID token that checks out but is another provider's, and 503
+`the internal API is off` while the broker has nothing set to check the bearer against (no `INTERNAL_API_TOKEN`, and no
+Pocket ID set up). Every answer is `Cache-Control: no-store`, and every refusal an `InternalError`. Only the providers reach it: the broker's own on the compose network, countdown's on the
 broker's internal port, on the host's loopback; Caddy answers 404 for `/internal` on every public name.
 `countdown_api.internal` has an `Operation` per route, named by its operationId (`internal.GET_NRK_TOKEN`), with its
 path builder (`internal.GET_NRK_TOKEN.path(owner_id=owner)`) and the models it takes and answers by status, and

@@ -392,7 +392,8 @@ def test_each_internal_route_is_its_providers_behind_either_internal_bearer(path
         name for name in DEFS if name.startswith("Internal")
     }
     responses = operation["responses"]
-    for status in ("401", "503"):
+    # What every route refuses with: no bearer that checks out, another provider's token, and nothing to check with.
+    for status in ("401", "403", "503"):
         assert responses[status]["content"]["application/json"]["schema"] == {"$ref": "#/$defs/InternalError"}
     for status, response in responses.items():
         if status.startswith("2"):

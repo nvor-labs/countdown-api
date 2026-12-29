@@ -1,5 +1,5 @@
 {
-  "about": "What the broker's internal API (store.yaml's `internal`) answers its providers, and what they send it: an example exchange per operation, by operationId (the path as called, the body sent if any, the status and the answer), and refusals the routes answer (`refusals`). Every route takes Authorization: Bearer with the internal token (`token`), and every answer is Cache-Control: no-store. a1b2c3d4e5f6 is config_store.json's e-paper screen and 0a1b2c3d4e5f touchscreen.json's touchscreen, each as its config has it; c3d4e5f6a7b8 is another e-paper screen. The broker's tests can check its internal routes against these, and the providers' tests read them. The store contract's canonical example (countdown-api's countdown_api/fixtures), which every consumer's tests read: change it there.",
+  "about": "What the broker's internal API (store.yaml's `internal`) answers its providers, and what they send it: an example exchange per operation, by operationId (the path as called, the body sent if any, the status and the answer), and refusals the routes answer (`refusals`): the three every route answers, on one route (401 with no bearer or one that doesn't check out, 403 with a Pocket ID token that checks out but is another provider's, 503 with nothing set to check a bearer against), and each route's own. Every route takes Authorization: Bearer with the internal token (`token`) or a token from Pocket ID for the provider's own client, and every answer is Cache-Control: no-store. a1b2c3d4e5f6 is config_store.json's e-paper screen and 0a1b2c3d4e5f touchscreen.json's touchscreen, each as its config has it; c3d4e5f6a7b8 is another e-paper screen. The broker's tests can check its internal routes against these, and the providers' tests read them. The store contract's canonical example (countdown-api's countdown_api/fixtures), which every consumer's tests read: change it there.",
   "token": "example-internal-token-not-a-real-one",
   "operations": {
     "listBikesMapPositions": {
@@ -118,6 +118,13 @@
       "status": 401,
       "answer": {
         "error": "unauthorized"
+      }
+    },
+    {
+      "operation": "listDeveloperTargets",
+      "status": 403,
+      "answer": {
+        "error": "forbidden"
       }
     },
     {

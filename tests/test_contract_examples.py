@@ -1663,9 +1663,10 @@ def test_every_internal_route_has_an_example_and_its_refusals_are_its_own() -> N
         _, _, operation = INTERNAL_BY_ID[refusal["operation"]]
         assert _answer_schema(operation, refusal["status"]) == "InternalError"
         assert check("InternalError", refusal["answer"]).error
-    # The two every route answers.
+    # The three every route answers.
     assert {(r["status"], r["answer"]["error"]) for r in INTERNAL["refusals"]} >= {
         (401, "unauthorized"),
+        (403, "forbidden"),
         (503, "the internal API is off"),
     }
 
