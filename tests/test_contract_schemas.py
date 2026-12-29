@@ -95,6 +95,8 @@ def test_every_example_is_some_keys_or_routes() -> None:
     used = {example for key in KEYS.values() for example in key.get("examples", [])}
     used |= {example for operation in OPERATIONS.values() for example in operation.get("x-examples", [])}
     used |= {example for operation in INTERNAL_OPERATIONS.values() for example in operation.get("x-examples", [])}
+    # And what goes over MQTT, which is neither, so its schema names its examples.
+    used |= {example for schema in DEFS.values() for example in schema.get("x-examples", [])}
     assert set(fixtures.names()) == used
 
 

@@ -72,6 +72,26 @@ AlbumArt = bytes
 """An image file's own bytes (a JPEG, as the music service serves it)."""
 
 
+class ApiCalls(BaseModel):
+    """A provider's calls to the API it is for since it started, counted by how each ended.
+
+    Calls to countdown's own internal API, to a model or for a picture aren't counted.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    since: datetime = Field(description="When the provider started, in UTC.")
+    worked: Annotated[int, Field(ge=0)] = Field(
+        description="An answer below 400, or a 404, by which the API says that there is no such thing.",
+    )
+    throttled: Annotated[int, Field(ge=0)] = Field(description="A 429, or what that API says instead (GitHub's 403).")
+    refused: Annotated[int, Field(ge=0)] = Field(description="Any other 4xx, such as a bad key.")
+    server_error: Annotated[int, Field(ge=0)] = Field(
+        description="A 5xx, after the retries the session makes by itself.",
+    )
+    no_answer: Annotated[int, Field(ge=0)] = Field(description="It timed out, or couldn't connect.")
+
+
 class DepartureStop(BaseModel):
     """The ``DepartureStop`` object."""
 
@@ -2157,6 +2177,13 @@ class KioskVitals(BaseModel):
     cpu_temp_c: float | None = Field(
         description="The processor's temperature, in degrees Celsius. A Pi starts slowing itself down at 80.",
     )
+    cpu_percent: Annotated[float, Field(ge=0, le=100)] | None = Field(
+        default=None,
+        description=(
+            "How busy the processor has been on average since the last report, 0 to 100. Left out by a kiosk from "
+            "before it."
+        ),
+    )
     throttled: bool | None = Field(
         description=(
             "Whether the Pi is slowed down right now (bit 2 of `vcgencmd get_throttled`), not whether it has been "
@@ -2175,6 +2202,13 @@ class KioskVitals(BaseModel):
     )
     memory_available_mb: Annotated[int, Field(ge=0)] | None = Field(
         description="The memory a program could still take (Linux's MemAvailable), in megabytes (1,000,000 bytes).",
+    )
+    memory_total_mb: Annotated[int, Field(ge=0)] | None = Field(
+        default=None,
+        description=(
+            "All the memory the Pi has (Linux's MemTotal), in megabytes (1,000,000 bytes). Left out by a kiosk from "
+            "before it."
+        ),
     )
     wifi_rssi_dbm: int | None = Field(
         description="The Wi-Fi's signal, in dBm (-50 is strong, -80 weak); null on a cable too.",
@@ -2452,6 +2486,46 @@ class Postcode(BaseModel):
         description=(
             'The local authority ("Southwark"; in Scotland, the council area), the municipality in Norway, or the '
             'county in the US ("New York County", Manhattan).'
+        ),
+    )
+
+
+class ProviderState(BaseModel):
+    """How a provider is, as of its last run.
+
+    It publishes this after every run to the MQTT topic v1/providers/<provider>/state, as JSON, QoS 1,
+    retained, kept 7 days. It isn't in Redis. It says how the provider is and never what it fetches: no
+    subscribed ID, place or URL.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: Annotated[str, Field(pattern="^[a-z0-9-]{1,40}$")] = Field(description="Its ID, such as tfl.")
+    source: str | None = Field(
+        description="The subscription source it reads (tfl, postcode; see `sources`), or null if it always runs.",
+    )
+    subscriptions: Annotated[int, Field(ge=0)] | None = Field(
+        description=(
+            "Of its source's subscriptions, how many it covers and so fetches for. 0 is asleep; null if it always runs."
+        ),
+    )
+    ran_at: datetime = Field(description="When its last run began, in UTC.")
+    took_s: Annotated[float, Field(ge=0)] = Field(description="How long that run took, in seconds.")
+    interval_s: Annotated[float, Field(ge=0)] = Field(description="How far apart its runs are now, in seconds.")
+    api: Literal["ok", "backing_off", "failing"] = Field(
+        description=(
+            "How its API is, after each run the first of these that fits: backing_off while waiting_until is still to "
+            "come; as it was, if the run made no calls; failing if none of its calls worked; and otherwise ok. Backing"
+            " off isn't failing."
+        ),
+    )
+    waiting_until: datetime | None = Field(
+        description="Until when it leaves the API alone, in UTC, or null. Never null while api is backing_off.",
+    )
+    calls: ApiCalls = Field(
+        description=(
+            "A provider's calls to the API it is for since it started, counted by how each ended. Calls to countdown's"
+            " own internal API, to a model or for a picture aren't counted."
         ),
     )
 

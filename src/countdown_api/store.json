@@ -757,7 +757,7 @@
       "post": {
         "operationId": "reportHealth",
         "summary": "A touchscreen's health report.",
-        "description": "What a touchscreen (a kiosk) sends every 15 minutes or so, and soon after its status changes (KioskHealthReport): the version it runs, its status, its Pi's vitals, the errors it logged since the last report, and its last nightly update if that failed and it hasn't reported it yet, with the update's logs. The broker stamps the device's id on it, keeps the latest status and vitals, and forwards each report as a ping to VictoriaMetrics (kiosk_up, so its last sample is when the kiosk was last seen) with its numbers, and the errors and a failed update's logs to VictoriaLogs. One it can't keep or forward still answers 204. An e-paper screen reports with its poll instead (pollFrame), so is a 409.",
+        "description": "What a touchscreen (a kiosk) sends every 5 minutes or so, and within seconds of a change of its state (KioskHealthReport): the version it runs, its status, its Pi's vitals, the errors it logged since the last report, and its last nightly update if that failed and it hasn't reported it yet, with the update's logs. The broker stamps the device's id on it, keeps the latest status and vitals, and forwards each report as a ping to VictoriaMetrics (kiosk_up, so its last sample is when the kiosk was last seen) with its numbers, and the errors and a failed update's logs to VictoriaLogs. One it can't keep or forward still answers 204. An e-paper screen reports with its poll instead (pollFrame), so is a 409.\nIts state is `version`, all of `status` and `vitals.under_voltage`: a change of one of these is sent at once. Everything else waits for the next report that is due, however much it moves, and never causes one.",
         "security": [
           {
             "deviceSecret": []
@@ -5355,6 +5355,19 @@
           ],
           "description": "The processor's temperature, in degrees Celsius. A Pi starts slowing itself down at 80."
         },
+        "cpu_percent": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How busy the processor has been on average since the last report, 0 to 100. Left out by a kiosk from before it."
+        },
         "throttled": {
           "anyOf": [
             {
@@ -5412,6 +5425,18 @@
             }
           ],
           "description": "The memory a program could still take (Linux's MemAvailable), in megabytes (1,000,000 bytes)."
+        },
+        "memory_total_mb": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "All the memory the Pi has (Linux's MemTotal), in megabytes (1,000,000 bytes). Left out by a kiosk from before it."
         },
         "wifi_rssi_dbm": {
           "anyOf": [
@@ -5497,6 +5522,142 @@
         }
       },
       "required": ["at", "level", "_msg"]
+    },
+    "ProviderState": {
+      "description": "How a provider is, as of its last run. It publishes this after every run to the MQTT topic v1/providers/<provider>/state, as JSON, QoS 1, retained, kept 7 days. It isn't in Redis. It says how the provider is and never what it fetches: no subscribed ID, place or URL.",
+      "type": "object",
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "api": {
+            "const": "backing_off"
+          }
+        },
+        "required": ["api"]
+      },
+      "then": {
+        "properties": {
+          "waiting_until": {
+            "type": "string"
+          }
+        }
+      },
+      "properties": {
+        "provider": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$",
+          "description": "Its ID, such as tfl."
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The subscription source it reads (tfl, postcode; see `sources`), or null if it always runs."
+        },
+        "subscriptions": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Of its source's subscriptions, how many it covers and so fetches for. 0 is asleep; null if it always runs."
+        },
+        "ran_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When its last run began, in UTC."
+        },
+        "took_s": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How long that run took, in seconds."
+        },
+        "interval_s": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How far apart its runs are now, in seconds."
+        },
+        "api": {
+          "enum": ["ok", "backing_off", "failing"],
+          "x-enum-varnames": ["ProviderStateAPIOk", "ProviderStateAPIBackingOff", "ProviderStateAPIFailing"],
+          "type": "string",
+          "description": "How its API is, after each run the first of these that fits: backing_off while waiting_until is still to come; as it was, if the run made no calls; failing if none of its calls worked; and otherwise ok. Backing off isn't failing."
+        },
+        "waiting_until": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Until when it leaves the API alone, in UTC, or null. Never null while api is backing_off."
+        },
+        "calls": {
+          "$ref": "#/$defs/ApiCalls"
+        }
+      },
+      "required": [
+        "provider",
+        "source",
+        "subscriptions",
+        "ran_at",
+        "took_s",
+        "interval_s",
+        "api",
+        "waiting_until",
+        "calls"
+      ],
+      "x-examples": ["provider_states.json"]
+    },
+    "ApiCalls": {
+      "description": "A provider's calls to the API it is for since it started, counted by how each ended. Calls to countdown's own internal API, to a model or for a picture aren't counted.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "since": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the provider started, in UTC."
+        },
+        "worked": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "An answer below 400, or a 404, by which the API says that there is no such thing."
+        },
+        "throttled": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "A 429, or what that API says instead (GitHub's 403)."
+        },
+        "refused": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Any other 4xx, such as a bad key."
+        },
+        "server_error": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "A 5xx, after the retries the session makes by itself."
+        },
+        "no_answer": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "It timed out, or couldn't connect."
+        }
+      },
+      "required": ["since", "worked", "throttled", "refused", "server_error", "no_answer"]
     },
     "SecretHash": {
       "type": "string",

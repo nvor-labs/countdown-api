@@ -77,7 +77,8 @@ export interface paths {
     put?: never;
     /**
      * A touchscreen's health report.
-     * @description What a touchscreen (a kiosk) sends every 15 minutes or so, and soon after its status changes (KioskHealthReport): the version it runs, its status, its Pi's vitals, the errors it logged since the last report, and its last nightly update if that failed and it hasn't reported it yet, with the update's logs. The broker stamps the device's id on it, keeps the latest status and vitals, and forwards each report as a ping to VictoriaMetrics (kiosk_up, so its last sample is when the kiosk was last seen) with its numbers, and the errors and a failed update's logs to VictoriaLogs. One it can't keep or forward still answers 204. An e-paper screen reports with its poll instead (pollFrame), so is a 409.
+     * @description What a touchscreen (a kiosk) sends every 5 minutes or so, and within seconds of a change of its state (KioskHealthReport): the version it runs, its status, its Pi's vitals, the errors it logged since the last report, and its last nightly update if that failed and it hasn't reported it yet, with the update's logs. The broker stamps the device's id on it, keeps the latest status and vitals, and forwards each report as a ping to VictoriaMetrics (kiosk_up, so its last sample is when the kiosk was last seen) with its numbers, and the errors and a failed update's logs to VictoriaLogs. One it can't keep or forward still answers 204. An e-paper screen reports with its poll instead (pollFrame), so is a 409.
+     *     Its state is `version`, all of `status` and `vitals.under_voltage`: a change of one of these is sent at once. Everything else waits for the next report that is due, however much it moves, and never causes one.
      */
     post: operations["reportHealth"];
     delete?: never;
@@ -1495,6 +1496,8 @@ export interface components {
     KioskVitals: {
       /** @description The processor's temperature, in degrees Celsius. A Pi starts slowing itself down at 80. */
       cpu_temp_c: number | null;
+      /** @description How busy the processor has been on average since the last report, 0 to 100. Left out by a kiosk from before it. */
+      cpu_percent?: number | null;
       /** @description Whether the Pi is slowed down right now (bit 2 of `vcgencmd get_throttled`), not whether it has been since it started. */
       throttled: boolean | null;
       /** @description Whether its power supply gives too little right now (bit 0 of `vcgencmd get_throttled`), not whether it has since it started. */
@@ -1505,6 +1508,8 @@ export interface components {
       disk_free_mb: number | null;
       /** @description The memory a program could still take (Linux's MemAvailable), in megabytes (1,000,000 bytes). */
       memory_available_mb: number | null;
+      /** @description All the memory the Pi has (Linux's MemTotal), in megabytes (1,000,000 bytes). Left out by a kiosk from before it. */
+      memory_total_mb?: number | null;
       /** @description The Wi-Fi's signal, in dBm (-50 is strong, -80 weak); null on a cable too. */
       wifi_rssi_dbm: number | null;
     };
@@ -1541,6 +1546,50 @@ export interface components {
       _msg: string;
       /** @description The systemd unit that logged it, a system one or a user's (kiosk-server.service). */
       unit?: string;
+    };
+    /** @description How a provider is, as of its last run. It publishes this after every run to the MQTT topic v1/providers/<provider>/state, as JSON, QoS 1, retained, kept 7 days. It isn't in Redis. It says how the provider is and never what it fetches: no subscribed ID, place or URL. */
+    ProviderState: {
+      /** @description Its ID, such as tfl. */
+      provider: string;
+      /** @description The subscription source it reads (tfl, postcode; see `sources`), or null if it always runs. */
+      source: string | null;
+      /** @description Of its source's subscriptions, how many it covers and so fetches for. 0 is asleep; null if it always runs. */
+      subscriptions: number | null;
+      /**
+       * Format: date-time
+       * @description When its last run began, in UTC.
+       */
+      ran_at: string;
+      /** @description How long that run took, in seconds. */
+      took_s: number;
+      /** @description How far apart its runs are now, in seconds. */
+      interval_s: number;
+      /**
+       * @description How its API is, after each run the first of these that fits: backing_off while waiting_until is still to come; as it was, if the run made no calls; failing if none of its calls worked; and otherwise ok. Backing off isn't failing.
+       * @enum {string}
+       */
+      api: "ok" | "backing_off" | "failing";
+      /** @description Until when it leaves the API alone, in UTC, or null. Never null while api is backing_off. */
+      waiting_until: string | null;
+      calls: components["schemas"]["ApiCalls"];
+    };
+    /** @description A provider's calls to the API it is for since it started, counted by how each ended. Calls to countdown's own internal API, to a model or for a picture aren't counted. */
+    ApiCalls: {
+      /**
+       * Format: date-time
+       * @description When the provider started, in UTC.
+       */
+      since: string;
+      /** @description An answer below 400, or a 404, by which the API says that there is no such thing. */
+      worked: number;
+      /** @description A 429, or what that API says instead (GitHub's 403). */
+      throttled: number;
+      /** @description Any other 4xx, such as a bad key. */
+      refused: number;
+      /** @description A 5xx, after the retries the session makes by itself. */
+      server_error: number;
+      /** @description It timed out, or couldn't connect. */
+      no_answer: number;
     };
     /** @description A device's secret (DeviceRegistration's), hashed: the hex SHA-256 of its UTF-8 bytes, in lower case. It's what the broker stores, and doesn't authenticate anything, so it can go in a URL where the secret can't. */
     SecretHash: string;
@@ -3010,6 +3059,8 @@ export type KioskStatus = components["schemas"]["KioskStatus"];
 export type KioskVitals = components["schemas"]["KioskVitals"];
 export type KioskUpdateFailure = components["schemas"]["KioskUpdateFailure"];
 export type KioskLogLine = components["schemas"]["KioskLogLine"];
+export type ProviderState = components["schemas"]["ProviderState"];
+export type ApiCalls = components["schemas"]["ApiCalls"];
 export type SecretHash = components["schemas"]["SecretHash"];
 export type ScreenSize = components["schemas"]["ScreenSize"];
 export type TouchscreenRegistration = components["schemas"]["TouchscreenRegistration"];

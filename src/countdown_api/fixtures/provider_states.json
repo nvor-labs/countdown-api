@@ -1,0 +1,93 @@
+{
+  "about": "How a provider is, as of its last run (ProviderState): the MQTT message it publishes to v1/providers/<provider>/state. `ok`: its calls work. `failing`: none of the last run's did. `backing_off`: the API asked to be left alone, until `waiting_until`. `asleep`: it has no subscription to fetch for. `always_running`: it reads no subscription source. The providers' tests check what they publish against these, and Devi's what it reads. The store contract's canonical example (countdown-api's countdown_api/fixtures), which every consumer's tests read: change it there.",
+  "ok": {
+    "provider": "tfl",
+    "source": "tfl",
+    "subscriptions": 12,
+    "ran_at": "2026-12-22T09:15:00Z",
+    "took_s": 1.8,
+    "interval_s": 30,
+    "api": "ok",
+    "waiting_until": null,
+    "calls": {
+      "since": "2026-12-22T06:00:00Z",
+      "worked": 4210,
+      "throttled": 0,
+      "refused": 0,
+      "server_error": 3,
+      "no_answer": 1
+    }
+  },
+  "failing": {
+    "provider": "glow",
+    "source": "glow",
+    "subscriptions": 2,
+    "ran_at": "2026-12-22T09:00:00Z",
+    "took_s": 4.2,
+    "interval_s": 1800,
+    "api": "failing",
+    "waiting_until": null,
+    "calls": {
+      "since": "2026-12-22T06:00:00Z",
+      "worked": 14,
+      "throttled": 0,
+      "refused": 6,
+      "server_error": 0,
+      "no_answer": 0
+    }
+  },
+  "backing_off": {
+    "provider": "parcel",
+    "source": "parcel",
+    "subscriptions": 3,
+    "ran_at": "2026-12-22T09:10:00Z",
+    "took_s": 0.6,
+    "interval_s": 900,
+    "api": "backing_off",
+    "waiting_until": "2026-12-22T09:22:00Z",
+    "calls": {
+      "since": "2026-12-22T06:00:00Z",
+      "worked": 40,
+      "throttled": 1,
+      "refused": 0,
+      "server_error": 0,
+      "no_answer": 0
+    }
+  },
+  "asleep": {
+    "provider": "nws",
+    "source": "postcode",
+    "subscriptions": 0,
+    "ran_at": "2026-12-22T09:14:00Z",
+    "took_s": 0.01,
+    "interval_s": 300,
+    "api": "ok",
+    "waiting_until": null,
+    "calls": {
+      "since": "2026-12-22T06:00:00Z",
+      "worked": 0,
+      "throttled": 0,
+      "refused": 0,
+      "server_error": 0,
+      "no_answer": 0
+    }
+  },
+  "always_running": {
+    "provider": "bank-holidays",
+    "source": null,
+    "subscriptions": null,
+    "ran_at": "2026-12-22T06:00:00Z",
+    "took_s": 0.4,
+    "interval_s": 86400,
+    "api": "ok",
+    "waiting_until": null,
+    "calls": {
+      "since": "2026-12-22T06:00:00Z",
+      "worked": 1,
+      "throttled": 0,
+      "refused": 0,
+      "server_error": 0,
+      "no_answer": 0
+    }
+  }
+}
