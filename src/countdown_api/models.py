@@ -2177,8 +2177,8 @@ class KioskHealthReport(BaseModel):
         Field(
             default=None,
             description=(
-                "Its node's full name on the admin's tailnet, such as the-max-mix-2.example.ts.net, which is its address "
-                "there too; left out while it has none."
+                "Its node's full name on the admin's tailnet, which is its address there too, such as the-max-"
+                "mix-2.example.ts.net; left out while it has none."
             ),
         )
     )

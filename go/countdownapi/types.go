@@ -2012,7 +2012,7 @@ type KioskHealthReport struct {
 	// Status What a touchscreen kiosk is doing now, as its debug console's status shows it. Never what plays: only whether something does.
 	Status *KioskStatus `json:"status,omitempty"`
 
-	// TailscaleName Its node's full name on the admin's tailnet, such as the-max-mix-2.example.ts.net, which is its address there too; left out while it has none.
+	// TailscaleName Its node's full name on the admin's tailnet, which is its address there too, such as the-max-mix-2.example.ts.net; left out while it has none.
 	TailscaleName *string `json:"tailscale_name,omitempty"`
 
 	// TailscaleNodeID Its node on the admin's tailnet, by the id Tailscale's API takes; left out while it has none. The broker takes the node off the tailnet once the kiosk has been set up again as another.
