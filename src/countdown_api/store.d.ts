@@ -2003,12 +2003,14 @@ export interface components {
       /** @description Anthropic's `cache_control`, for the prompt cache. */
       cache_control?: Record<string, never>;
     };
-    /** @description Claude's answer (sendClaudeMessage): Anthropic's own Message, as it came. Only what a reader needs is pinned here. */
+    /** @description Claude's answer (sendClaudeMessage): Anthropic's own Message, as it came. Only what a reader needs is pinned here, and the rest of what Anthropic answers comes with it. */
     ClaudeMessage: {
       /** @description The answer's blocks, as Anthropic's `content`. */
       content: Record<string, never>[];
       /** @description Why Claude stopped, as Anthropic's `stop_reason`. */
       stop_reason: string | null;
+    } & {
+      [key: string]: unknown;
     };
     /** @description A Spotify sign-in's id, 32 hex digits, opened as a link and sent to Spotify as its state. */
     SpotifySignInId: string;

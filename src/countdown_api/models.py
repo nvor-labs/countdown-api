@@ -349,8 +349,10 @@ class BinCollection(BaseModel):
 class ClaudeMessage(BaseModel):
     """Claude's answer (sendClaudeMessage): Anthropic's own Message, as it came.
 
-    Only what a reader needs is pinned here.
+    Only what a reader needs is pinned here, and the rest of what Anthropic answers comes with it.
     """
+
+    model_config = ConfigDict(extra="allow")
 
     content: list[dict[str, Any]] = Field(description="The answer's blocks, as Anthropic's `content`.")
     stop_reason: str | None = Field(description="Why Claude stopped, as Anthropic's `stop_reason`.")

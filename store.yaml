@@ -5627,8 +5627,10 @@ $defs:
     - messages
   ClaudeMessage:
     description: >-
-      Claude's answer (sendClaudeMessage): Anthropic's own Message, as it came. Only what a reader needs is pinned here.
+      Claude's answer (sendClaudeMessage): Anthropic's own Message, as it came. Only what a reader needs is pinned here,
+      and the rest of what Anthropic answers comes with it.
     type: object
+    additionalProperties: true
     properties:
       content:
         type: array
