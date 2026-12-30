@@ -548,6 +548,25 @@ export function getSpotifySignIn(
 }
 
 /**
+ * The one-time Spotify login code the owner's phone left for a touchscreen.
+ *
+ * `GET /api/devices/spotify/login-code`, with the device's token (or, with none, its secret).
+ */
+export function getSpotifyLoginCode(
+  client: Client,
+  options: RequestOptions = {},
+): Promise<Result<operations["getSpotifyLoginCode"]["responses"][200]["content"]["application/json"]>> {
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/devices/spotify/login-code",
+    secret: true,
+    token: true,
+    json: true,
+  });
+}
+
+/**
  * Where a touchscreen's setup stands, for it and its owner's phone alike.
  *
  * `GET /api/devices/setup`, with the device's token (or, with none, its secret).
@@ -1043,6 +1062,28 @@ export function setupSpotifySignIn(
     secret: false,
     token: false,
     json: true,
+  });
+}
+
+/**
+ * Leave the one-time Spotify login code the owner typed on the phone, for the touchscreen.
+ *
+ * `POST /device/{device_id}/setup/api/spotify/login-code`.
+ */
+export function depositSpotifyLoginCode(
+  client: Client,
+  path: operations["depositSpotifyLoginCode"]["parameters"]["path"],
+  body: operations["depositSpotifyLoginCode"]["requestBody"]["content"]["application/json"],
+  options: RequestOptions = {},
+): Promise<Result<undefined>> {
+  return request(client, {
+    ...options,
+    method: "POST",
+    path: `/device/${encodeURIComponent(path.device_id)}/setup/api/spotify/login-code`,
+    body,
+    secret: false,
+    token: false,
+    json: false,
   });
 }
 

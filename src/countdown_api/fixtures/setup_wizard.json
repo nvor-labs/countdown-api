@@ -24,6 +24,9 @@
   "soloist_key": {
     "api_key": "sk-soloist-0123456789abcdef"
   },
+  "login_code": {
+    "code": "492057"
+  },
   "located": {
     "us": false
   },

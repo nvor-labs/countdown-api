@@ -2827,6 +2827,18 @@ type SpotifyAccessToken struct {
 // SpotifyAccessTokenTokenType defines model for SpotifyAccessToken.TokenType.
 type SpotifyAccessTokenTokenType string
 
+// SpotifyLoginCode A one-time Spotify login code (getSpotifyLoginCode): the six-digit number Spotify sent the owner by email or SMS for a passwordless sign-in, which a touchscreen finishes signing a person in with. A secret, used once and at once, which a touchscreen neither stores nor logs.
+type SpotifyLoginCode struct {
+	// Code The six-digit code, as Spotify sent it.
+	Code string `json:"code"`
+}
+
+// SpotifyLoginCodeDeposit What depositSpotifyLoginCode takes: the Spotify login code as the owner typed it on the phone.
+type SpotifyLoginCodeDeposit struct {
+	// Code The code as typed; the server trims it. One that isn't six digits is refused as `invalid` (SetupError), not as a malformed body.
+	Code string `json:"code"`
+}
+
 // SpotifyPlayback Where Spotify's player was, from /me/player/currently-playing, as of `fetched_at`. While `is_playing`, the position at a later time is `progress_ms` plus the time since `fetched_at`. `track_id` is the id of the track it was in (null for one without an id, a local file), so a reader can tell whether `spotify.currently_playing` is that track or an older one. Null or missing when nothing plays or Spotify is off.
 type SpotifyPlayback struct {
 	FetchedAt  time.Time `json:"fetched_at"`
@@ -3599,6 +3611,9 @@ type SaveSetupSoloistKeyJSONRequestBody = SetupSoloistKeyRequest
 
 // SetupSpotifySignInJSONRequestBody defines body for SetupSpotifySignIn for application/json ContentType.
 type SetupSpotifySignInJSONRequestBody = EmptyRequest
+
+// DepositSpotifyLoginCodeJSONRequestBody defines body for DepositSpotifyLoginCode for application/json ContentType.
+type DepositSpotifyLoginCodeJSONRequestBody = SpotifyLoginCodeDeposit
 
 // RetrySetupWizardJSONRequestBody defines body for RetrySetupWizard for application/json ContentType.
 type RetrySetupWizardJSONRequestBody = EmptyRequest
