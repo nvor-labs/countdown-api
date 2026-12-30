@@ -654,6 +654,26 @@ def test_the_phone_wizards_spotify_and_soloist_steps() -> None:
         check_schema("SetupSoloistKeyRequest", {})
 
 
+def test_the_one_time_spotify_login_code_relays_from_the_phone_to_the_touchscreen() -> None:
+    # The owner types the code Spotify emailed or texted into the wizard, which leaves it for the touchscreen.
+    deposit = check("SpotifyLoginCodeDeposit", WIZARD["login_code"])
+    assert deposit.code == "492057"
+    # The touchscreen fetches the same code, a six-digit number it uses once and never stores (touchscreen.json).
+    code = check("SpotifyLoginCode", TOUCHSCREEN["spotify_login_code"])
+    assert code.code == deposit.code
+    jsonschema = pytest.importorskip("jsonschema")
+    # The fetched code is exactly six digits; the deposit is lenient (the server trims it and refuses a bad one as
+    # `invalid`), so only its shape as an object is pinned, not the digits.
+    for bad in ("49205", "4920570", "49205a", "", "492 057"):
+        with pytest.raises(jsonschema.ValidationError):
+            check_schema("SpotifyLoginCode", {"code": bad})
+    for wrong in ({}, {"code": "492057", "person": "wizzler"}):
+        with pytest.raises(jsonschema.ValidationError):
+            check_schema("SpotifyLoginCode", wrong)
+        with pytest.raises(jsonschema.ValidationError):
+            check_schema("SpotifyLoginCodeDeposit", wrong)
+
+
 def test_the_phone_wizards_location_step_offers_postcodes_then_stops_then_saves() -> None:
     assert check("SetupLocated", WIZARD["located"]).us is False
     # The postcodes near the phone are asked for and answered as nearPostcodes' are (locate.json).

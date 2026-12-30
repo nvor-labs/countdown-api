@@ -254,6 +254,9 @@
     "status": "done",
     "code": "AQDx3kTq9vLzR2mN8pWbYc"
   },
+  "spotify_login_code": {
+    "code": "492057"
+  },
   "setup_start": {
     "spotify": {
       "client_id": "79012ca710ca4dd5ad18c2973510b670",
