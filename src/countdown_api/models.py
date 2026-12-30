@@ -2715,6 +2715,21 @@ class SetupReport(BaseModel):
             "phone leaves for it (getSpotifyLoginEmail, getSpotifyLoginCode)."
         ),
     )
+    spotify_email_confirmed: bool | None = Field(
+        default=None,
+        description=(
+            "Whether its owner has said on it that they sign in to Spotify with the email they are signed in to the "
+            "settings site with. The touchscreen isn't told that email: their phone leaves it, as one they typed."
+        ),
+    )
+    location_wanted: bool | None = Field(
+        default=None,
+        description=(
+            "Whether it asks where it is now, ahead of that step's turn: once it has an owner, the step is then "
+            "`location` until they have said on their phone, or skipped that, or it reports false. It changes nothing "
+            "once they have."
+        ),
+    )
     soloist_device: Annotated[str, Field(min_length=1, max_length=64)] | None = Field(
         default=None,
         description="The name its Soloist goes by in Spotify.",
@@ -2812,9 +2827,10 @@ class SetupSpotifyTarget(BaseModel):
 
 
 SetupStep = Literal["account", "spotify", "soloist_key", "soloist_sign_in", "location", "presence", "done"]
-"""A step of a touchscreen's setup, in the order they come. `account`: its owner signs in on their
-phone and makes it theirs, from the code it shows. `spotify`: its first person signs in to Spotify
-on the phone, until the touchscreen reports it has the sign-in (SetupReport's `spotify_signed_in`).
+"""A step of a touchscreen's setup, in the order they come, but for `location`, which the touchscreen
+can ask for earlier (SetupReport's `location_wanted`). `account`: its owner signs in on their phone
+and makes it theirs, from the code it shows. `spotify`: its first person signs in to Spotify on the
+phone, until the touchscreen reports it has the sign-in (SetupReport's `spotify_signed_in`).
 `soloist_key`: the owner pastes the touchscreen's one Soloist API key on the phone, or makes it on
 the touchscreen (saveSoloistKey), skipped when it already has one. `soloist_sign_in`: they pick the
 touchscreen in their Spotify app, which signs its Soloist in. `location`: the owner says on the
@@ -2853,10 +2869,11 @@ class SetupStatus(BaseModel):
 
     step: SetupStep = Field(
         description=(
-            "A step of a touchscreen's setup, in the order they come. `account`: its owner signs in on their phone and"
-            " makes it theirs, from the code it shows. `spotify`: its first person signs in to Spotify on the phone, "
-            "until the touchscreen reports it has the sign-in (SetupReport's `spotify_signed_in`). `soloist_key`: the "
-            "owner pastes the touchscreen's one Soloist API key on the phone, or makes it on the touchscreen "
+            "A step of a touchscreen's setup, in the order they come, but for `location`, which the touchscreen can "
+            "ask for earlier (SetupReport's `location_wanted`). `account`: its owner signs in on their phone and makes"
+            " it theirs, from the code it shows. `spotify`: its first person signs in to Spotify on the phone, until "
+            "the touchscreen reports it has the sign-in (SetupReport's `spotify_signed_in`). `soloist_key`: the owner "
+            "pastes the touchscreen's one Soloist API key on the phone, or makes it on the touchscreen "
             "(saveSoloistKey), skipped when it already has one. `soloist_sign_in`: they pick the touchscreen in their "
             "Spotify app, which signs its Soloist in. `location`: the owner says on the phone where it is (its "
             "postcode, weather place and stops), or skips that. `presence`: the touchscreen pairs with the phone over "
@@ -2881,6 +2898,28 @@ class SetupStatus(BaseModel):
             " it doesn't. At the `spotify` step the phone then asks for their Spotify email and the code Spotify sends"
             " them, and leaves both for the touchscreen (depositSpotifyLoginEmail, depositSpotifyLoginCode), rather "
             "than going to Spotify itself, which it still can (setupSpotifySignIn)."
+        ),
+    )
+    spotify_email_confirmed: bool | None = Field(
+        default=None,
+        description=(
+            "Whether the owner has said on the touchscreen that they sign in to Spotify with the email they are signed"
+            " in here with, as it reported; left out, they haven't. The phone, which is the one told that email "
+            "(SetupSpotifyTarget), then leaves it for the touchscreen without asking."
+        ),
+    )
+    location_wanted: bool | None = Field(
+        default=None,
+        description=(
+            "True while the step is `location` ahead of its turn, because the touchscreen asked for it (SetupReport's "
+            "`location_wanted`); left out otherwise. The steps before it are still to do, and come next."
+        ),
+    )
+    location_done: bool | None = Field(
+        default=None,
+        description=(
+            "True once the owner has said where the touchscreen is, or skipped that, whatever the step; left out until"
+            " then. What they said is in the touchscreen's config."
         ),
     )
 

@@ -285,6 +285,27 @@
     "step": "spotify",
     "spotify_on_screen": true
   },
+  "setup_email_confirmed_report": {
+    "spotify_email_confirmed": true
+  },
+  "setup_email_confirmed": {
+    "step": "spotify",
+    "spotify_on_screen": true,
+    "spotify_email_confirmed": true
+  },
+  "setup_location_wanted_report": {
+    "location_wanted": true
+  },
+  "setup_location_early": {
+    "step": "location",
+    "spotify_on_screen": true,
+    "location_wanted": true
+  },
+  "setup_location_done_early": {
+    "step": "spotify",
+    "spotify_on_screen": true,
+    "location_done": true
+  },
   "setup_spotify_report": {
     "spotify_signed_in": true
   },

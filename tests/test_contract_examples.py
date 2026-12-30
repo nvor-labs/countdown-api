@@ -694,6 +694,20 @@ def test_a_touchscreen_that_signs_in_on_its_own_screen_is_left_the_spotify_email
             check_schema("SpotifyLoginEmailDeposit", wrong)
 
 
+def test_a_touchscreen_asks_the_phone_for_the_email_it_has_and_for_the_location_early() -> None:
+    # The owner says on the touchscreen that their Spotify email is the one they signed in with; neither names it.
+    assert check("SetupReport", TOUCHSCREEN["setup_email_confirmed_report"]).spotify_email_confirmed
+    assert check("SetupStatus", TOUCHSCREEN["setup_email_confirmed"]).spotify_email_confirmed
+    # Asked for early, the location is the step; answered, the setup is back where it was, and says it has it.
+    assert check("SetupReport", TOUCHSCREEN["setup_location_wanted_report"]).location_wanted
+    early = check("SetupStatus", TOUCHSCREEN["setup_location_early"])
+    assert (early.step, early.location_wanted, early.location_done) == ("location", True, None)
+    after = check("SetupStatus", TOUCHSCREEN["setup_location_done_early"])
+    assert (after.step, after.location_wanted, after.location_done) == ("spotify", None, True)
+    # In its turn, nothing is said of either.
+    assert check("SetupStatus", TOUCHSCREEN["setup_location"]).location_wanted is None
+
+
 def test_the_phone_wizards_location_step_offers_postcodes_then_stops_then_saves() -> None:
     assert check("SetupLocated", WIZARD["located"]).us is False
     # The postcodes near the phone are asked for and answered as nearPostcodes' are (locate.json).

@@ -2199,13 +2199,13 @@ export interface components {
       email: string;
     };
     /**
-     * @description A step of a touchscreen's setup, in the order they come. `account`: its owner signs in on their phone and makes it theirs, from the code it shows. `spotify`: its first person signs in to Spotify on the phone, until the touchscreen reports it has the sign-in (SetupReport's `spotify_signed_in`). `soloist_key`: the owner pastes the touchscreen's one Soloist API key on the phone, or makes it on the touchscreen (saveSoloistKey), skipped when it already has one. `soloist_sign_in`: they pick the touchscreen in their Spotify app, which signs its Soloist in. `location`: the owner says on the phone where it is (its postcode, weather place and stops), or skips that. `presence`: the touchscreen pairs with the phone over Bluetooth. `done`: the touchscreen has finished.
+     * @description A step of a touchscreen's setup, in the order they come, but for `location`, which the touchscreen can ask for earlier (SetupReport's `location_wanted`). `account`: its owner signs in on their phone and makes it theirs, from the code it shows. `spotify`: its first person signs in to Spotify on the phone, until the touchscreen reports it has the sign-in (SetupReport's `spotify_signed_in`). `soloist_key`: the owner pastes the touchscreen's one Soloist API key on the phone, or makes it on the touchscreen (saveSoloistKey), skipped when it already has one. `soloist_sign_in`: they pick the touchscreen in their Spotify app, which signs its Soloist in. `location`: the owner says on the phone where it is (its postcode, weather place and stops), or skips that. `presence`: the touchscreen pairs with the phone over Bluetooth. `done`: the touchscreen has finished.
      * @enum {string}
      */
     SetupStep: "account" | "spotify" | "soloist_key" | "soloist_sign_in" | "location" | "presence" | "done";
     /** @description Where a touchscreen's setup stands (getSetup, reportSetup): the step both it and its owner's phone show. */
     SetupStatus: {
-      /** @description The first step not yet done. */
+      /** @description The first step not yet done, or `location` while it is asked for ahead of its turn. */
       step: components["schemas"]["SetupStep"];
       /** @description While the step is `spotify`, the sign-in the server made for the phone from the challenge the touchscreen reported, once it has: the touchscreen asks for its result (getSpotifySignIn) and exchanges Spotify's code with its verifier, as for a sign-in it made itself. A sign-in that lapses is made again, with a new id. */
       spotify_sign_in?: components["schemas"]["SpotifySignIn"];
@@ -2213,6 +2213,12 @@ export interface components {
       soloist_device?: string;
       /** @description Whether the touchscreen signs its first person in to Spotify on its own screen, as it reported; left out, it doesn't. At the `spotify` step the phone then asks for their Spotify email and the code Spotify sends them, and leaves both for the touchscreen (depositSpotifyLoginEmail, depositSpotifyLoginCode), rather than going to Spotify itself, which it still can (setupSpotifySignIn). */
       spotify_on_screen?: boolean;
+      /** @description Whether the owner has said on the touchscreen that they sign in to Spotify with the email they are signed in here with, as it reported; left out, they haven't. The phone, which is the one told that email (SetupSpotifyTarget), then leaves it for the touchscreen without asking. */
+      spotify_email_confirmed?: boolean;
+      /** @description True while the step is `location` ahead of its turn, because the touchscreen asked for it (SetupReport's `location_wanted`); left out otherwise. The steps before it are still to do, and come next. */
+      location_wanted?: boolean;
+      /** @description True once the owner has said where the touchscreen is, or skipped that, whatever the step; left out until then. What they said is in the touchscreen's config. */
+      location_done?: boolean;
     };
     /** @description What a touchscreen reports of its own setup (reportSetup). Every field is optional: one sent replaces what was reported before, and one left out stays as it was. */
     SetupReport: {
@@ -2222,6 +2228,10 @@ export interface components {
       spotify_signed_in?: boolean;
       /** @description Whether it signs its first person in to Spotify on its own screen, with the email and the code their phone leaves for it (getSpotifyLoginEmail, getSpotifyLoginCode). */
       spotify_on_screen?: boolean;
+      /** @description Whether its owner has said on it that they sign in to Spotify with the email they are signed in to the settings site with. The touchscreen isn't told that email: their phone leaves it, as one they typed. */
+      spotify_email_confirmed?: boolean;
+      /** @description Whether it asks where it is now, ahead of that step's turn: once it has an owner, the step is then `location` until they have said on their phone, or skipped that, or it reports false. It changes nothing once they have. */
+      location_wanted?: boolean;
       /** @description The name its Soloist goes by in Spotify. */
       soloist_device?: string;
       /** @description Whether its Soloist has signed in to Spotify, which picking it in the Spotify app does. */
