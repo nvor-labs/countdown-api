@@ -2708,6 +2708,13 @@ class SetupReport(BaseModel):
             "ends the `spotify` step."
         ),
     )
+    spotify_on_screen: bool | None = Field(
+        default=None,
+        description=(
+            "Whether it signs its first person in to Spotify on its own screen, with the email and the code their "
+            "phone leaves for it (getSpotifyLoginEmail, getSpotifyLoginCode)."
+        ),
+    )
     soloist_device: Annotated[str, Field(min_length=1, max_length=64)] | None = Field(
         default=None,
         description="The name its Soloist goes by in Spotify.",
@@ -2795,6 +2802,13 @@ class SetupSpotifyTarget(BaseModel):
             "null while there is nowhere to go yet."
         ),
     )
+    email: Annotated[str, Field(min_length=1)] | None = Field(
+        default=None,
+        description=(
+            "The email the owner is signed in to the settings site with, when the login says it, for the wizard to "
+            "offer as their Spotify account's (depositSpotifyLoginEmail)."
+        ),
+    )
 
 
 SetupStep = Literal["account", "spotify", "soloist_key", "soloist_sign_in", "location", "presence", "done"]
@@ -2858,6 +2872,15 @@ class SetupStatus(BaseModel):
         description=(
             "The name the touchscreen's Soloist goes by in Spotify, as it reported it, for the phone to say which "
             "device to pick."
+        ),
+    )
+    spotify_on_screen: bool | None = Field(
+        default=None,
+        description=(
+            "Whether the touchscreen signs its first person in to Spotify on its own screen, as it reported; left out,"
+            " it doesn't. At the `spotify` step the phone then asks for their Spotify email and the code Spotify sends"
+            " them, and leaves both for the touchscreen (depositSpotifyLoginEmail, depositSpotifyLoginCode), rather "
+            "than going to Spotify itself, which it still can (setupSpotifySignIn)."
         ),
     )
 
@@ -2952,6 +2975,38 @@ class SpotifyLoginCodeDeposit(BaseModel):
         description=(
             "The code as typed; the server trims it. One that isn't six digits is refused as `invalid` (SetupError), "
             "not as a malformed body."
+        ),
+    )
+
+
+class SpotifyLoginEmail(BaseModel):
+    """The ``SpotifyLoginEmail`` object.
+
+    The email of the Spotify account to sign a person in with on the touchscreen's own screen
+    (getSpotifyLoginEmail), which a touchscreen types into Spotify's page at once, and neither stores
+    nor logs.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: Annotated[str, Field(max_length=254, pattern="^[!-?A-~]+@[!-?A-~]+$")] = Field(
+        description="The email address, in printable ASCII without spaces.",
+    )
+
+
+class SpotifyLoginEmailDeposit(BaseModel):
+    """The ``SpotifyLoginEmailDeposit`` object.
+
+    What depositSpotifyLoginEmail takes: the email of the owner's Spotify account, as they gave it on
+    the phone.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(
+        description=(
+            "The email as typed; the server trims it. What can't be an email address is refused as `invalid` "
+            "(SetupError), not as a malformed body."
         ),
     )
 

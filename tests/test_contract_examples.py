@@ -674,6 +674,26 @@ def test_the_one_time_spotify_login_code_relays_from_the_phone_to_the_touchscree
             check_schema("SpotifyLoginCodeDeposit", wrong)
 
 
+def test_a_touchscreen_that_signs_in_on_its_own_screen_is_left_the_spotify_email() -> None:
+    # It reports that it does, which the phone reads at the `spotify` step; it says nothing of it otherwise.
+    assert check("SetupReport", TOUCHSCREEN["setup_on_screen_report"]).spotify_on_screen
+    assert check("SetupStatus", TOUCHSCREEN["setup_on_screen"]).spotify_on_screen
+    assert not check("SetupStatus", TOUCHSCREEN["setup_spotify"]).spotify_on_screen
+    # The wizard offers the email the owner signed in with, and leaves the one they give for the touchscreen.
+    offered = check("SetupSpotifyTarget", WIZARD["spotify_target_with_email"])
+    deposit = check("SpotifyLoginEmailDeposit", WIZARD["login_email"])
+    assert deposit.email == offered.email
+    assert check("SpotifyLoginEmail", TOUCHSCREEN["spotify_login_email"]).email == deposit.email
+    jsonschema = pytest.importorskip("jsonschema")
+    # What the touchscreen types is an address and nothing else: with no space in it.
+    for bad in ("", "ada", "@example.com", "ada@", "ada @example.com", f"{'a' * 254}@b"):
+        with pytest.raises(jsonschema.ValidationError):
+            check_schema("SpotifyLoginEmail", {"email": bad})
+    for wrong in ({}, {"email": "ada@example.com", "person": "wizzler"}):
+        with pytest.raises(jsonschema.ValidationError):
+            check_schema("SpotifyLoginEmailDeposit", wrong)
+
+
 def test_the_phone_wizards_location_step_offers_postcodes_then_stops_then_saves() -> None:
     assert check("SetupLocated", WIZARD["located"]).us is False
     # The postcodes near the phone are asked for and answered as nearPostcodes' are (locate.json).
