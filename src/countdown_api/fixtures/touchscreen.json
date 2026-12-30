@@ -257,6 +257,9 @@
   "spotify_login_code": {
     "code": "492057"
   },
+  "spotify_login_email": {
+    "email": "ada@example.com"
+  },
   "setup_start": {
     "spotify": {
       "client_id": "79012ca710ca4dd5ad18c2973510b670",
@@ -274,6 +277,13 @@
       "redirect_uri": "https://app.countdown.build/spotify/sign-in/callback",
       "expires_in": 600
     }
+  },
+  "setup_on_screen_report": {
+    "spotify_on_screen": true
+  },
+  "setup_on_screen": {
+    "step": "spotify",
+    "spotify_on_screen": true
   },
   "setup_spotify_report": {
     "spotify_signed_in": true
