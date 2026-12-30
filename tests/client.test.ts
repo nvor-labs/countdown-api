@@ -28,6 +28,7 @@ import {
   registerTouchscreenUrl,
   reportHealth,
   reportSetup,
+  saveSoloistKey,
   sendClip,
   stopsNear,
 } from "../src/countdown_api/client.ts";
@@ -209,6 +210,15 @@ test("the device asks whether it has its Soloist key, and its service for the ke
   const key = fakeServer(200, { api_key: "k" });
   assert.equal((await getSoloistKey(key.client)).data?.api_key, "k");
   assert.equal(key.sent[0]?.url, "https://api.example.com/api/devices/soloist/key");
+});
+
+test("the device's service saves a Soloist key its owner made on the device", async () => {
+  const { client, sent } = fakeServer(204, "");
+  const { response } = await saveSoloistKey(client, { api_key: "k" });
+  assert.equal(response.status, 204);
+  assert.equal(sent[0]?.url, "https://api.example.com/api/devices/soloist/key");
+  assert.equal(sent[0]?.method, "PUT");
+  assert.deepEqual(sent[0]?.body, { api_key: "k" });
 });
 
 test("a setup wizard's location step sends a typed postcode and a position", async () => {

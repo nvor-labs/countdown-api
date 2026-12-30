@@ -280,7 +280,7 @@ export interface paths {
     };
     /**
      * Whether the touchscreen has a Spotify Soloist API key saved.
-     * @description Spotify Soloist runs on a touchscreen's Pi and takes an API key at every start. A touchscreen has one key, its owner's, which they paste on their phone in the setup wizard (saveSetupSoloistKey). This says whether there is one (SoloistKeyStatus), and never the key: for the touchscreen's page to skip asking for one when it adds someone to Spotify.
+     * @description Spotify Soloist runs on a touchscreen's Pi and takes an API key at every start. A touchscreen has one key, its owner's, which they paste on their phone in the setup wizard (saveSetupSoloistKey), or make on the touchscreen itself (saveSoloistKey). This says whether there is one (SoloistKeyStatus), and never the key: for the touchscreen's page to skip asking for one when it adds someone to Spotify.
      */
     get: operations["getSoloistKeyStatus"];
     put?: never;
@@ -300,10 +300,14 @@ export interface paths {
     };
     /**
      * The touchscreen's Spotify Soloist API key.
-     * @description The key saved for this touchscreen (saveSetupSoloistKey), which it starts its Soloist daemon with, for each of its people. It is the one route that answers the key rather than whether there is one (getSoloistKeyStatus), and a touchscreen is only ever answered the key saved for it. Ask for it at each start and keep it in memory only; the answer is `Cache-Control: no-store`, and it is never answered to a web page on another origin (no CORS headers), so the touchscreen's own service asks for it, not its page. A touchscreen that's unpaired or changes hands loses its key.
+     * @description The key saved for this touchscreen (saveSetupSoloistKey, saveSoloistKey), which it starts its Soloist daemon with, for each of its people. It is the one route that answers the key rather than whether there is one (getSoloistKeyStatus), and a touchscreen is only ever answered the key saved for it. Ask for it at each start and keep it in memory only; the answer is `Cache-Control: no-store`, and it is never answered to a web page on another origin (no CORS headers), so the touchscreen's own service asks for it, not its page. A touchscreen that's unpaired or changes hands loses its key.
      */
     get: operations["getSoloistKey"];
-    put?: never;
+    /**
+     * Save the touchscreen's Spotify Soloist API key, from the touchscreen itself.
+     * @description For a touchscreen whose owner makes the key in a browser on its own screen: it saves the touchscreen's one key, over any it had, as saveSetupSoloistKey does from the owner's phone, and a setup at the `soloist_key` step moves on. The key is never answered back nor logged. The touchscreen's own service sends it, not its page: it isn't answered to a web page on another origin (no CORS headers).
+     */
+    put: operations["saveSoloistKey"];
     post?: never;
     delete?: never;
     options?: never;
@@ -2025,7 +2029,7 @@ export interface components {
       /** @description Whether a key is saved. */
       saved: boolean;
     };
-    /** @description A Spotify Soloist API key (getSoloistKey): the touchscreen's one key, its owner's, as they saved it. A secret, which a touchscreen passes to its Soloist daemon and neither stores nor logs. */
+    /** @description A Spotify Soloist API key (getSoloistKey, saveSoloistKey): the touchscreen's one key, its owner's, as they saved it. A secret, which a touchscreen passes to its Soloist daemon and neither stores nor logs. */
     SoloistApiKey: {
       /** @description The key, passed to Soloist as --api-key. */
       api_key: string;
@@ -2095,7 +2099,7 @@ export interface components {
       error?: string;
     };
     /**
-     * @description A step of a touchscreen's setup, in the order they come. `account`: its owner signs in on their phone and makes it theirs, from the code it shows. `spotify`: its first person signs in to Spotify on the phone, until the touchscreen reports it has the sign-in (SetupReport's `spotify_signed_in`). `soloist_key`: the owner pastes the touchscreen's one Soloist API key on the phone, skipped when it already has one. `soloist_sign_in`: they pick the touchscreen in their Spotify app, which signs its Soloist in. `location`: the owner says on the phone where it is (its postcode, weather place and stops), or skips that. `presence`: the touchscreen pairs with the phone over Bluetooth. `done`: the touchscreen has finished.
+     * @description A step of a touchscreen's setup, in the order they come. `account`: its owner signs in on their phone and makes it theirs, from the code it shows. `spotify`: its first person signs in to Spotify on the phone, until the touchscreen reports it has the sign-in (SetupReport's `spotify_signed_in`). `soloist_key`: the owner pastes the touchscreen's one Soloist API key on the phone, or makes it on the touchscreen (saveSoloistKey), skipped when it already has one. `soloist_sign_in`: they pick the touchscreen in their Spotify app, which signs its Soloist in. `location`: the owner says on the phone where it is (its postcode, weather place and stops), or skips that. `presence`: the touchscreen pairs with the phone over Bluetooth. `done`: the touchscreen has finished.
      * @enum {string}
      */
     SetupStep: "account" | "spotify" | "soloist_key" | "soloist_sign_in" | "location" | "presence" | "done";
@@ -4071,6 +4075,49 @@ export interface operations {
       };
       /** @description The touchscreen has no key saved. */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The device isn't paired yet, or isn't a touchscreen. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  saveSoloistKey: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SoloistApiKey"];
+      };
+    };
+    responses: {
+      /** @description Saved. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description A body that isn't a SoloistApiKey, or one whose key can't be one: longer than 512 characters, or anything but printable ASCII without spaces. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description A missing or unknown secret. */
+      401: {
         headers: {
           [name: string]: unknown;
         };

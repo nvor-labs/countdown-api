@@ -446,6 +446,27 @@ export function getSoloistKey(
 }
 
 /**
+ * Save the touchscreen's Spotify Soloist API key, from the touchscreen itself.
+ *
+ * `PUT /api/devices/soloist/key`, with the device's token (or, with none, its secret).
+ */
+export function saveSoloistKey(
+  client: Client,
+  body: operations["saveSoloistKey"]["requestBody"]["content"]["application/json"],
+  options: RequestOptions = {},
+): Promise<Result<undefined>> {
+  return request(client, {
+    ...options,
+    method: "PUT",
+    path: "/api/devices/soloist/key",
+    body,
+    secret: true,
+    token: true,
+    json: false,
+  });
+}
+
+/**
  * A Tailscale auth key the touchscreen joins the admin's tailnet with.
  *
  * `POST /api/devices/tailscale/key`, with the device's token (or, with none, its secret).

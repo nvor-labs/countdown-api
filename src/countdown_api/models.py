@@ -2801,11 +2801,11 @@ SetupStep = Literal["account", "spotify", "soloist_key", "soloist_sign_in", "loc
 """A step of a touchscreen's setup, in the order they come. `account`: its owner signs in on their
 phone and makes it theirs, from the code it shows. `spotify`: its first person signs in to Spotify
 on the phone, until the touchscreen reports it has the sign-in (SetupReport's `spotify_signed_in`).
-`soloist_key`: the owner pastes the touchscreen's one Soloist API key on the phone, skipped when it
-already has one. `soloist_sign_in`: they pick the touchscreen in their Spotify app, which signs its
-Soloist in. `location`: the owner says on the phone where it is (its postcode, weather place and
-stops), or skips that. `presence`: the touchscreen pairs with the phone over Bluetooth. `done`: the
-touchscreen has finished.
+`soloist_key`: the owner pastes the touchscreen's one Soloist API key on the phone, or makes it on
+the touchscreen (saveSoloistKey), skipped when it already has one. `soloist_sign_in`: they pick the
+touchscreen in their Spotify app, which signs its Soloist in. `location`: the owner says on the
+phone where it is (its postcode, weather place and stops), or skips that. `presence`: the
+touchscreen pairs with the phone over Bluetooth. `done`: the touchscreen has finished.
 """
 
 
@@ -2842,11 +2842,11 @@ class SetupStatus(BaseModel):
             "A step of a touchscreen's setup, in the order they come. `account`: its owner signs in on their phone and"
             " makes it theirs, from the code it shows. `spotify`: its first person signs in to Spotify on the phone, "
             "until the touchscreen reports it has the sign-in (SetupReport's `spotify_signed_in`). `soloist_key`: the "
-            "owner pastes the touchscreen's one Soloist API key on the phone, skipped when it already has one. "
-            "`soloist_sign_in`: they pick the touchscreen in their Spotify app, which signs its Soloist in. "
-            "`location`: the owner says on the phone where it is (its postcode, weather place and stops), or skips "
-            "that. `presence`: the touchscreen pairs with the phone over Bluetooth. `done`: the touchscreen has "
-            "finished."
+            "owner pastes the touchscreen's one Soloist API key on the phone, or makes it on the touchscreen "
+            "(saveSoloistKey), skipped when it already has one. `soloist_sign_in`: they pick the touchscreen in their "
+            "Spotify app, which signs its Soloist in. `location`: the owner says on the phone where it is (its "
+            "postcode, weather place and stops), or skips that. `presence`: the touchscreen pairs with the phone over "
+            "Bluetooth. `done`: the touchscreen has finished."
         ),
     )
     spotify_sign_in: SpotifySignIn | None = Field(
@@ -2891,8 +2891,9 @@ class SetupWizardStatus(BaseModel):
 class SoloistApiKey(BaseModel):
     """The ``SoloistApiKey`` object.
 
-    A Spotify Soloist API key (getSoloistKey): the touchscreen's one key, its owner's, as they saved it.
-    A secret, which a touchscreen passes to its Soloist daemon and neither stores nor logs.
+    A Spotify Soloist API key (getSoloistKey, saveSoloistKey): the touchscreen's one key, its owner's,
+    as they saved it. A secret, which a touchscreen passes to its Soloist daemon and neither stores nor
+    logs.
     """
 
     api_key: Annotated[str, Field(min_length=1)] = Field(description="The key, passed to Soloist as --api-key.")
