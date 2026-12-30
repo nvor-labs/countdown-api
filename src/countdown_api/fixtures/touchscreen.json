@@ -323,7 +323,8 @@
   },
   "setup_done": {
     "step": "done",
-    "soloist_device": "THE MAX MIX"
+    "soloist_device": "THE MAX MIX",
+    "location_done": true
   },
   "register": {
     "secret_hash": "e29484a427fb8d21c05a08648d91396508cb9179c4aff263ca74f0f3e3b97f3d",
