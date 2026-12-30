@@ -134,6 +134,7 @@ def test_the_routes_are_what_they_were() -> None:
         ("/api/devices/setup", "put"),
         ("/api/devices/soloist", "get"),
         ("/api/devices/soloist/key", "get"),
+        ("/api/devices/soloist/key", "put"),
         ("/api/devices/spotify/sign-ins", "post"),
         ("/api/devices/spotify/sign-ins/{id}", "get"),
         ("/api/devices/spotify/token", "get"),
