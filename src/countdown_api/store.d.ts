@@ -415,6 +415,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/devices/spotify/login-email": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The email of the Spotify account the owner's phone left for a touchscreen.
+     * @description The email to sign a person in to Spotify with on the touchscreen's own screen, which its owner gave in the phone wizard (depositSpotifyLoginEmail): the touchscreen types it into Spotify's page, which sends them the code that follows (getSpotifyLoginCode). Relayed as the code is: short-lived, answered once and only to the touchscreen it was left for, never logged, `Cache-Control: no-store`, and with no CORS headers, so the touchscreen's own service asks for it, not its page. 404 while there is none waiting, so the touchscreen keeps polling.
+     */
+    get: operations["getSpotifyLoginEmail"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/devices/setup": {
     parameters: {
       query?: never;
@@ -945,6 +965,26 @@ export interface paths {
      * @description Keeps the passwordless login code (a six-digit number) Spotify sent the owner by email or SMS, which they typed into the wizard, for the touchscreen to fetch and sign in with (getSpotifyLoginCode), as an alternative to the code to scan at the `spotify` step. It takes the place of any code left before and lasts a few minutes. The code is never answered back nor logged.
      */
     post: operations["depositSpotifyLoginCode"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/device/{device_id}/setup/api/spotify/login-email": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Leave the email of the owner's Spotify account, for the touchscreen to sign in with.
+     * @description Keeps the email the owner gave in the wizard while the touchscreen signs its first person in on its own screen (SetupStatus's `spotify_on_screen`), for the touchscreen to fetch and type into Spotify's page (getSpotifyLoginEmail). Spotify then sends them a code, which the wizard takes next (depositSpotifyLoginCode). It takes the place of any email left before and lasts a few minutes. The email is never logged.
+     */
+    post: operations["depositSpotifyLoginEmail"];
     delete?: never;
     options?: never;
     head?: never;
@@ -2148,6 +2188,16 @@ export interface components {
       /** @description The code as typed; the server trims it. One that isn't six digits is refused as `invalid` (SetupError), not as a malformed body. */
       code: string;
     };
+    /** @description The email of the Spotify account to sign a person in with on the touchscreen's own screen (getSpotifyLoginEmail), which a touchscreen types into Spotify's page at once, and neither stores nor logs. */
+    SpotifyLoginEmail: {
+      /** @description The email address, in printable ASCII without spaces. */
+      email: string;
+    };
+    /** @description What depositSpotifyLoginEmail takes: the email of the owner's Spotify account, as they gave it on the phone. */
+    SpotifyLoginEmailDeposit: {
+      /** @description The email as typed; the server trims it. What can't be an email address is refused as `invalid` (SetupError), not as a malformed body. */
+      email: string;
+    };
     /**
      * @description A step of a touchscreen's setup, in the order they come. `account`: its owner signs in on their phone and makes it theirs, from the code it shows. `spotify`: its first person signs in to Spotify on the phone, until the touchscreen reports it has the sign-in (SetupReport's `spotify_signed_in`). `soloist_key`: the owner pastes the touchscreen's one Soloist API key on the phone, or makes it on the touchscreen (saveSoloistKey), skipped when it already has one. `soloist_sign_in`: they pick the touchscreen in their Spotify app, which signs its Soloist in. `location`: the owner says on the phone where it is (its postcode, weather place and stops), or skips that. `presence`: the touchscreen pairs with the phone over Bluetooth. `done`: the touchscreen has finished.
      * @enum {string}
@@ -2161,6 +2211,8 @@ export interface components {
       spotify_sign_in?: components["schemas"]["SpotifySignIn"];
       /** @description The name the touchscreen's Soloist goes by in Spotify, as it reported it, for the phone to say which device to pick. */
       soloist_device?: string;
+      /** @description Whether the touchscreen signs its first person in to Spotify on its own screen, as it reported; left out, it doesn't. At the `spotify` step the phone then asks for their Spotify email and the code Spotify sends them, and leaves both for the touchscreen (depositSpotifyLoginEmail, depositSpotifyLoginCode), rather than going to Spotify itself, which it still can (setupSpotifySignIn). */
+      spotify_on_screen?: boolean;
     };
     /** @description What a touchscreen reports of its own setup (reportSetup). Every field is optional: one sent replaces what was reported before, and one left out stays as it was. */
     SetupReport: {
@@ -2168,6 +2220,8 @@ export interface components {
       spotify?: components["schemas"]["SpotifySignInRequest"];
       /** @description Whether its first person's Spotify sign-in is done: it has taken Spotify's code and exchanged it, which ends the `spotify` step. */
       spotify_signed_in?: boolean;
+      /** @description Whether it signs its first person in to Spotify on its own screen, with the email and the code their phone leaves for it (getSpotifyLoginEmail, getSpotifyLoginCode). */
+      spotify_on_screen?: boolean;
       /** @description The name its Soloist goes by in Spotify. */
       soloist_device?: string;
       /** @description Whether its Soloist has signed in to Spotify, which picking it in the Spotify app does. */
@@ -2193,6 +2247,8 @@ export interface components {
     SetupSpotifyTarget: {
       /** @description The sign-in's address on the settings site, as a path (`/spotify/sign-in?id=<id>`, spotifySignInPage); null while there is nowhere to go yet. */
       url: string | null;
+      /** @description The email the owner is signed in to the settings site with, when the login says it, for the wizard to offer as their Spotify account's (depositSpotifyLoginEmail). */
+      email?: string;
     };
     /** @description What saveSetupSoloistKey takes: the touchscreen's Soloist API key, as its owner pasted it. */
     SetupSoloistKeyRequest: {
@@ -3162,6 +3218,8 @@ export type SpotifySignIn = components["schemas"]["SpotifySignIn"];
 export type SpotifySignInResult = components["schemas"]["SpotifySignInResult"];
 export type SpotifyLoginCode = components["schemas"]["SpotifyLoginCode"];
 export type SpotifyLoginCodeDeposit = components["schemas"]["SpotifyLoginCodeDeposit"];
+export type SpotifyLoginEmail = components["schemas"]["SpotifyLoginEmail"];
+export type SpotifyLoginEmailDeposit = components["schemas"]["SpotifyLoginEmailDeposit"];
 export type SetupStep = components["schemas"]["SetupStep"];
 export type SetupStatus = components["schemas"]["SetupStatus"];
 export type SetupReport = components["schemas"]["SetupReport"];
@@ -4425,6 +4483,49 @@ export interface operations {
         content?: never;
       };
       /** @description No code waiting for this touchscreen, or the one left has lapsed. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The device isn't paired yet, or isn't a touchscreen. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getSpotifyLoginEmail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The email, now forgotten. */
+      200: {
+        headers: {
+          /** @description Always `no-store`, so nothing between the server and the touchscreen keeps the email. */
+          "Cache-Control"?: "no-store";
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SpotifyLoginEmail"];
+        };
+      };
+      /** @description A missing or unknown secret. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No email waiting for this touchscreen, or the one left has lapsed. */
       404: {
         headers: {
           [name: string]: unknown;
@@ -5836,6 +5937,60 @@ export interface operations {
         content?: never;
       };
       /** @description `invalid`: not a six-digit Spotify login code. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SetupError"];
+        };
+      };
+    };
+  };
+  depositSpotifyLoginEmail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        device_id: components["schemas"]["DeviceId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SpotifyLoginEmailDeposit"];
+      };
+    };
+    responses: {
+      /** @description Kept. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description A body that isn't a SpotifyLoginEmailDeposit, or a POST that isn't JSON (`Content-Type: application/json`) from the settings site itself. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No login. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such device, not one of the signed-in person's, or an e-paper screen, which has no setup. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description `invalid`: not an email address. */
       422: {
         headers: {
           [name: string]: unknown;

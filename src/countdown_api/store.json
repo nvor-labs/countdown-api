@@ -1972,6 +1972,52 @@
         "x-examples": ["touchscreen.json"]
       }
     },
+    "/api/devices/spotify/login-email": {
+      "get": {
+        "operationId": "getSpotifyLoginEmail",
+        "summary": "The email of the Spotify account the owner's phone left for a touchscreen.",
+        "description": "The email to sign a person in to Spotify with on the touchscreen's own screen, which its owner gave in the phone wizard (depositSpotifyLoginEmail): the touchscreen types it into Spotify's page, which sends them the code that follows (getSpotifyLoginCode). Relayed as the code is: short-lived, answered once and only to the touchscreen it was left for, never logged, `Cache-Control: no-store`, and with no CORS headers, so the touchscreen's own service asks for it, not its page. 404 while there is none waiting, so the touchscreen keeps polling.",
+        "security": [
+          {
+            "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The email, now forgotten.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`, so nothing between the server and the touchscreen keeps the email.",
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/$defs/SpotifyLoginEmail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A missing or unknown secret."
+          },
+          "404": {
+            "description": "No email waiting for this touchscreen, or the one left has lapsed."
+          },
+          "409": {
+            "description": "The device isn't paired yet, or isn't a touchscreen."
+          }
+        },
+        "x-examples": ["touchscreen.json"]
+      }
+    },
     "/api/devices/setup": {
       "get": {
         "operationId": "getSetup",
@@ -3400,6 +3446,58 @@
           },
           "422": {
             "description": "`invalid`: not a six-digit Spotify login code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/$defs/SetupError"
+                }
+              }
+            }
+          }
+        },
+        "x-examples": ["setup_wizard.json"]
+      }
+    },
+    "/device/{device_id}/setup/api/spotify/login-email": {
+      "post": {
+        "operationId": "depositSpotifyLoginEmail",
+        "summary": "Leave the email of the owner's Spotify account, for the touchscreen to sign in with.",
+        "description": "Keeps the email the owner gave in the wizard while the touchscreen signs its first person in on its own screen (SetupStatus's `spotify_on_screen`), for the touchscreen to fetch and type into Spotify's page (getSpotifyLoginEmail). Spotify then sends them a code, which the wizard takes next (depositSpotifyLoginCode). It takes the place of any email left before and lasts a few minutes. The email is never logged.",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/$defs/DeviceId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/$defs/SpotifyLoginEmailDeposit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Kept."
+          },
+          "400": {
+            "description": "A body that isn't a SpotifyLoginEmailDeposit, or a POST that isn't JSON (`Content-Type: application/json`) from the settings site itself."
+          },
+          "401": {
+            "description": "No login."
+          },
+          "404": {
+            "description": "No such device, not one of the signed-in person's, or an e-paper screen, which has no setup."
+          },
+          "422": {
+            "description": "`invalid`: not an email address.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6962,6 +7060,32 @@
       },
       "required": ["code"]
     },
+    "SpotifyLoginEmail": {
+      "description": "The email of the Spotify account to sign a person in with on the touchscreen's own screen (getSpotifyLoginEmail), which a touchscreen types into Spotify's page at once, and neither stores nor logs.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "type": "string",
+          "pattern": "^[!-?A-~]+@[!-?A-~]+$",
+          "maxLength": 254,
+          "description": "The email address, in printable ASCII without spaces."
+        }
+      },
+      "required": ["email"]
+    },
+    "SpotifyLoginEmailDeposit": {
+      "description": "What depositSpotifyLoginEmail takes: the email of the owner's Spotify account, as they gave it on the phone.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The email as typed; the server trims it. What can't be an email address is refused as `invalid` (SetupError), not as a malformed body."
+        }
+      },
+      "required": ["email"]
+    },
     "SetupStep": {
       "type": "string",
       "enum": ["account", "spotify", "soloist_key", "soloist_sign_in", "location", "presence", "done"],
@@ -6985,6 +7109,10 @@
           "minLength": 1,
           "maxLength": 64,
           "description": "The name the touchscreen's Soloist goes by in Spotify, as it reported it, for the phone to say which device to pick."
+        },
+        "spotify_on_screen": {
+          "type": "boolean",
+          "description": "Whether the touchscreen signs its first person in to Spotify on its own screen, as it reported; left out, it doesn't. At the `spotify` step the phone then asks for their Spotify email and the code Spotify sends them, and leaves both for the touchscreen (depositSpotifyLoginEmail, depositSpotifyLoginCode), rather than going to Spotify itself, which it still can (setupSpotifySignIn)."
         }
       },
       "required": ["step"]
@@ -7001,6 +7129,10 @@
         "spotify_signed_in": {
           "type": "boolean",
           "description": "Whether its first person's Spotify sign-in is done: it has taken Spotify's code and exchanged it, which ends the `spotify` step."
+        },
+        "spotify_on_screen": {
+          "type": "boolean",
+          "description": "Whether it signs its first person in to Spotify on its own screen, with the email and the code their phone leaves for it (getSpotifyLoginEmail, getSpotifyLoginCode)."
         },
         "soloist_device": {
           "type": "string",
@@ -7054,6 +7186,11 @@
           "type": ["string", "null"],
           "minLength": 1,
           "description": "The sign-in's address on the settings site, as a path (`/spotify/sign-in?id=<id>`, spotifySignInPage); null while there is nowhere to go yet."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The email the owner is signed in to the settings site with, when the login says it, for the wizard to offer as their Spotify account's (depositSpotifyLoginEmail)."
         }
       },
       "required": ["url"]

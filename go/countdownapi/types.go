@@ -2722,6 +2722,9 @@ type SetupReport struct {
 	// Spotify What its first person's Spotify sign-in asks for, with the challenge of a PKCE verifier the touchscreen keeps until that sign-in is done. The server makes the sign-in from it when the phone gets there.
 	Spotify *SpotifySignInRequest `json:"spotify,omitempty"`
 
+	// SpotifyOnScreen Whether it signs its first person in to Spotify on its own screen, with the email and the code their phone leaves for it (getSpotifyLoginEmail, getSpotifyLoginCode).
+	SpotifyOnScreen *bool `json:"spotify_on_screen,omitempty"`
+
 	// SpotifySignedIn Whether its first person's Spotify sign-in is done: it has taken Spotify's code and exchanged it, which ends the `spotify` step.
 	SpotifySignedIn *bool `json:"spotify_signed_in,omitempty"`
 }
@@ -2762,6 +2765,9 @@ type SetupSoloistKeyRequest struct {
 
 // SetupSpotifyTarget Where the phone goes to sign in to Spotify at a setup's `spotify` step (setupSpotifySignIn).
 type SetupSpotifyTarget struct {
+	// Email The email the owner is signed in to the settings site with, when the login says it, for the wizard to offer as their Spotify account's (depositSpotifyLoginEmail).
+	Email *string `json:"email,omitempty"`
+
 	// URL The sign-in's address on the settings site, as a path (`/spotify/sign-in?id=<id>`, spotifySignInPage); null while there is nowhere to go yet.
 	URL *string `json:"url"`
 }
@@ -2770,6 +2776,9 @@ type SetupSpotifyTarget struct {
 type SetupStatus struct {
 	// SoloistDevice The name the touchscreen's Soloist goes by in Spotify, as it reported it, for the phone to say which device to pick.
 	SoloistDevice *string `json:"soloist_device,omitempty"`
+
+	// SpotifyOnScreen Whether the touchscreen signs its first person in to Spotify on its own screen, as it reported; left out, it doesn't. At the `spotify` step the phone then asks for their Spotify email and the code Spotify sends them, and leaves both for the touchscreen (depositSpotifyLoginEmail, depositSpotifyLoginCode), rather than going to Spotify itself, which it still can (setupSpotifySignIn).
+	SpotifyOnScreen *bool `json:"spotify_on_screen,omitempty"`
 
 	// SpotifySignIn While the step is `spotify`, the sign-in the server made for the phone from the challenge the touchscreen reported, once it has: the touchscreen asks for its result (getSpotifySignIn) and exchanges Spotify's code with its verifier, as for a sign-in it made itself. A sign-in that lapses is made again, with a new id.
 	SpotifySignIn *SpotifySignIn `json:"spotify_sign_in,omitempty"`
@@ -2837,6 +2846,18 @@ type SpotifyLoginCode struct {
 type SpotifyLoginCodeDeposit struct {
 	// Code The code as typed; the server trims it. One that isn't six digits is refused as `invalid` (SetupError), not as a malformed body.
 	Code string `json:"code"`
+}
+
+// SpotifyLoginEmail The email of the Spotify account to sign a person in with on the touchscreen's own screen (getSpotifyLoginEmail), which a touchscreen types into Spotify's page at once, and neither stores nor logs.
+type SpotifyLoginEmail struct {
+	// Email The email address, in printable ASCII without spaces.
+	Email string `json:"email"`
+}
+
+// SpotifyLoginEmailDeposit What depositSpotifyLoginEmail takes: the email of the owner's Spotify account, as they gave it on the phone.
+type SpotifyLoginEmailDeposit struct {
+	// Email The email as typed; the server trims it. What can't be an email address is refused as `invalid` (SetupError), not as a malformed body.
+	Email string `json:"email"`
 }
 
 // SpotifyPlayback Where Spotify's player was, from /me/player/currently-playing, as of `fetched_at`. While `is_playing`, the position at a later time is `progress_ms` plus the time since `fetched_at`. `track_id` is the id of the track it was in (null for one without an id, a local file), so a reader can tell whether `spotify.currently_playing` is that track or an older one. Null or missing when nothing plays or Spotify is off.
@@ -3614,6 +3635,9 @@ type SetupSpotifySignInJSONRequestBody = EmptyRequest
 
 // DepositSpotifyLoginCodeJSONRequestBody defines body for DepositSpotifyLoginCode for application/json ContentType.
 type DepositSpotifyLoginCodeJSONRequestBody = SpotifyLoginCodeDeposit
+
+// DepositSpotifyLoginEmailJSONRequestBody defines body for DepositSpotifyLoginEmail for application/json ContentType.
+type DepositSpotifyLoginEmailJSONRequestBody = SpotifyLoginEmailDeposit
 
 // RetrySetupWizardJSONRequestBody defines body for RetrySetupWizard for application/json ContentType.
 type RetrySetupWizardJSONRequestBody = EmptyRequest
