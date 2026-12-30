@@ -2778,7 +2778,7 @@ type SetupStatus struct {
 	Step SetupStep `json:"step"`
 }
 
-// SetupStep A step of a touchscreen's setup, in the order they come. `account`: its owner signs in on their phone and makes it theirs, from the code it shows. `spotify`: its first person signs in to Spotify on the phone, until the touchscreen reports it has the sign-in (SetupReport's `spotify_signed_in`). `soloist_key`: the owner pastes the touchscreen's one Soloist API key on the phone, skipped when it already has one. `soloist_sign_in`: they pick the touchscreen in their Spotify app, which signs its Soloist in. `location`: the owner says on the phone where it is (its postcode, weather place and stops), or skips that. `presence`: the touchscreen pairs with the phone over Bluetooth. `done`: the touchscreen has finished.
+// SetupStep A step of a touchscreen's setup, in the order they come. `account`: its owner signs in on their phone and makes it theirs, from the code it shows. `spotify`: its first person signs in to Spotify on the phone, until the touchscreen reports it has the sign-in (SetupReport's `spotify_signed_in`). `soloist_key`: the owner pastes the touchscreen's one Soloist API key on the phone, or makes it on the touchscreen (saveSoloistKey), skipped when it already has one. `soloist_sign_in`: they pick the touchscreen in their Spotify app, which signs its Soloist in. `location`: the owner says on the phone where it is (its postcode, weather place and stops), or skips that. `presence`: the touchscreen pairs with the phone over Bluetooth. `done`: the touchscreen has finished.
 type SetupStep string
 
 // SetupWizardStatus How the phone wizard bundle for the release a touchscreen runs stands (getSetupWizard, retrySetupWizard).
@@ -2793,7 +2793,7 @@ type SetupWizardStatus struct {
 // SetupWizardStatusState `ready`: unpacked, and the phone can go to `url`. `fetching`: being downloaded, checked and unpacked; ask again. `failed`: the download or the check of its attestation failed, and retrySetupWizard tries again. `none`: the server knows no release for the touchscreen (its pairing code carried no version, or not a release's), so there is no bundle to fetch until it is updated and paired again.
 type SetupWizardStatusState string
 
-// SoloistAPIKey A Spotify Soloist API key (getSoloistKey): the touchscreen's one key, its owner's, as they saved it. A secret, which a touchscreen passes to its Soloist daemon and neither stores nor logs.
+// SoloistAPIKey A Spotify Soloist API key (getSoloistKey, saveSoloistKey): the touchscreen's one key, its owner's, as they saved it. A secret, which a touchscreen passes to its Soloist daemon and neither stores nor logs.
 type SoloistAPIKey struct {
 	// APIKey The key, passed to Soloist as --api-key.
 	APIKey string `json:"api_key"`
@@ -3569,6 +3569,9 @@ type RegisterDeviceJSONRequestBody = DeviceRegistration
 
 // ReportSetupJSONRequestBody defines body for ReportSetup for application/json ContentType.
 type ReportSetupJSONRequestBody = SetupReport
+
+// SaveSoloistKeyJSONRequestBody defines body for SaveSoloistKey for application/json ContentType.
+type SaveSoloistKeyJSONRequestBody = SoloistAPIKey
 
 // CreateSpotifySignInJSONRequestBody defines body for CreateSpotifySignIn for application/json ContentType.
 type CreateSpotifySignInJSONRequestBody = SpotifySignInRequest
