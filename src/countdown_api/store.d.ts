@@ -395,6 +395,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/devices/spotify/login-code": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The one-time Spotify login code the owner's phone left for a touchscreen.
+     * @description The passwordless login code (a six-digit number) Spotify sent the owner by email or SMS, which they typed into the phone wizard (depositSpotifyLoginCode) so the touchscreen can finish signing a person in to Spotify with it, instead of a code to scan (createSpotifySignIn). The touchscreen polls for it every few seconds while it waits. The code is single-use and short-lived, and is gone once answered, so it is answered once; only the touchscreen it was left for is answered. Keep it in memory only, use it at once, and neither store nor log it; the answer is `Cache-Control: no-store`, and it is never answered to a web page on another origin (no CORS headers), so the touchscreen's own service asks for it, not its page. 404 while there is none waiting, so the touchscreen keeps polling.
+     */
+    get: operations["getSpotifyLoginCode"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/devices/setup": {
     parameters: {
       query?: never;
@@ -905,6 +925,26 @@ export interface paths {
      * @description At the `spotify` step (SetupStep): the address of the Spotify sign-in to send the phone to (spotifySignInPage), which the server makes from the challenge the touchscreen reported (reportSetup) or has open already. With nothing to go to yet (`url` null) the wizard waits and asks again: the touchscreen hasn't reported its challenge, or the phone is just back from Spotify and the touchscreen is taking the code. Spotify's callback (spotifySignInCallbackPage) sends the phone back to the setup, and so to the wizard.
      */
     post: operations["setupSpotifySignIn"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/device/{device_id}/setup/api/spotify/login-code": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Leave the one-time Spotify login code the owner typed on the phone, for the touchscreen.
+     * @description Keeps the passwordless login code (a six-digit number) Spotify sent the owner by email or SMS, which they typed into the wizard, for the touchscreen to fetch and sign in with (getSpotifyLoginCode), as an alternative to the code to scan at the `spotify` step. It takes the place of any code left before and lasts a few minutes. The code is never answered back nor logged.
+     */
+    post: operations["depositSpotifyLoginCode"];
     delete?: never;
     options?: never;
     head?: never;
@@ -2098,6 +2138,16 @@ export interface components {
       /** @description Spotify's error, when `failed`. */
       error?: string;
     };
+    /** @description A one-time Spotify login code (getSpotifyLoginCode): the six-digit number Spotify sent the owner by email or SMS for a passwordless sign-in, which a touchscreen finishes signing a person in with. A secret, used once and at once, which a touchscreen neither stores nor logs. */
+    SpotifyLoginCode: {
+      /** @description The six-digit code, as Spotify sent it. */
+      code: string;
+    };
+    /** @description What depositSpotifyLoginCode takes: the Spotify login code as the owner typed it on the phone. */
+    SpotifyLoginCodeDeposit: {
+      /** @description The code as typed; the server trims it. One that isn't six digits is refused as `invalid` (SetupError), not as a malformed body. */
+      code: string;
+    };
     /**
      * @description A step of a touchscreen's setup, in the order they come. `account`: its owner signs in on their phone and makes it theirs, from the code it shows. `spotify`: its first person signs in to Spotify on the phone, until the touchscreen reports it has the sign-in (SetupReport's `spotify_signed_in`). `soloist_key`: the owner pastes the touchscreen's one Soloist API key on the phone, or makes it on the touchscreen (saveSoloistKey), skipped when it already has one. `soloist_sign_in`: they pick the touchscreen in their Spotify app, which signs its Soloist in. `location`: the owner says on the phone where it is (its postcode, weather place and stops), or skips that. `presence`: the touchscreen pairs with the phone over Bluetooth. `done`: the touchscreen has finished.
      * @enum {string}
@@ -3110,6 +3160,8 @@ export type SpotifySignInId = components["schemas"]["SpotifySignInId"];
 export type SpotifySignInRequest = components["schemas"]["SpotifySignInRequest"];
 export type SpotifySignIn = components["schemas"]["SpotifySignIn"];
 export type SpotifySignInResult = components["schemas"]["SpotifySignInResult"];
+export type SpotifyLoginCode = components["schemas"]["SpotifyLoginCode"];
+export type SpotifyLoginCodeDeposit = components["schemas"]["SpotifyLoginCodeDeposit"];
 export type SetupStep = components["schemas"]["SetupStep"];
 export type SetupStatus = components["schemas"]["SetupStatus"];
 export type SetupReport = components["schemas"]["SetupReport"];
@@ -4338,6 +4390,49 @@ export interface operations {
       };
       /** @description No such sign-in for this touchscreen, one that has lapsed, or one that has already answered. */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getSpotifyLoginCode: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The code, now spent. */
+      200: {
+        headers: {
+          /** @description Always `no-store`, so nothing between the server and the touchscreen keeps the code. */
+          "Cache-Control"?: "no-store";
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SpotifyLoginCode"];
+        };
+      };
+      /** @description A missing or unknown secret. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No code waiting for this touchscreen, or the one left has lapsed. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The device isn't paired yet, or isn't a touchscreen. */
+      409: {
         headers: {
           [name: string]: unknown;
         };
@@ -5688,6 +5783,60 @@ export interface operations {
       };
       /** @description `not_at_step`: the setup isn't at `spotify`. */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SetupError"];
+        };
+      };
+    };
+  };
+  depositSpotifyLoginCode: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        device_id: components["schemas"]["DeviceId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SpotifyLoginCodeDeposit"];
+      };
+    };
+    responses: {
+      /** @description Kept. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description A body that isn't a SpotifyLoginCodeDeposit, or a POST that isn't JSON (`Content-Type: application/json`) from the settings site itself. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No login. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such device, not one of the signed-in person's, or an e-paper screen, which has no setup. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description `invalid`: not a six-digit Spotify login code. */
+      422: {
         headers: {
           [name: string]: unknown;
         };

@@ -2927,6 +2927,35 @@ class SpotifyAccessToken(BaseModel):
     )
 
 
+class SpotifyLoginCode(BaseModel):
+    """The ``SpotifyLoginCode`` object.
+
+    A one-time Spotify login code (getSpotifyLoginCode): the six-digit number Spotify sent the owner by
+    email or SMS for a passwordless sign-in, which a touchscreen finishes signing a person in with. A
+    secret, used once and at once, which a touchscreen neither stores nor logs.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: Annotated[str, Field(pattern="^[0-9]{6}$")] = Field(description="The six-digit code, as Spotify sent it.")
+
+
+class SpotifyLoginCodeDeposit(BaseModel):
+    """The ``SpotifyLoginCodeDeposit`` object.
+
+    What depositSpotifyLoginCode takes: the Spotify login code as the owner typed it on the phone.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(
+        description=(
+            "The code as typed; the server trims it. One that isn't six digits is refused as `invalid` (SetupError), "
+            "not as a malformed body."
+        ),
+    )
+
+
 class SpotifyPlayback(BaseModel):
     """Where Spotify's player was, from /me/player/currently-playing, as of `fetched_at`.
 

@@ -1926,6 +1926,52 @@
         "x-examples": ["touchscreen.json"]
       }
     },
+    "/api/devices/spotify/login-code": {
+      "get": {
+        "operationId": "getSpotifyLoginCode",
+        "summary": "The one-time Spotify login code the owner's phone left for a touchscreen.",
+        "description": "The passwordless login code (a six-digit number) Spotify sent the owner by email or SMS, which they typed into the phone wizard (depositSpotifyLoginCode) so the touchscreen can finish signing a person in to Spotify with it, instead of a code to scan (createSpotifySignIn). The touchscreen polls for it every few seconds while it waits. The code is single-use and short-lived, and is gone once answered, so it is answered once; only the touchscreen it was left for is answered. Keep it in memory only, use it at once, and neither store nor log it; the answer is `Cache-Control: no-store`, and it is never answered to a web page on another origin (no CORS headers), so the touchscreen's own service asks for it, not its page. 404 while there is none waiting, so the touchscreen keeps polling.",
+        "security": [
+          {
+            "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The code, now spent.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`, so nothing between the server and the touchscreen keeps the code.",
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/$defs/SpotifyLoginCode"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A missing or unknown secret."
+          },
+          "404": {
+            "description": "No code waiting for this touchscreen, or the one left has lapsed."
+          },
+          "409": {
+            "description": "The device isn't paired yet, or isn't a touchscreen."
+          }
+        },
+        "x-examples": ["touchscreen.json"]
+      }
+    },
     "/api/devices/setup": {
       "get": {
         "operationId": "getSetup",
@@ -3302,6 +3348,58 @@
           },
           "409": {
             "description": "`not_at_step`: the setup isn't at `spotify`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/$defs/SetupError"
+                }
+              }
+            }
+          }
+        },
+        "x-examples": ["setup_wizard.json"]
+      }
+    },
+    "/device/{device_id}/setup/api/spotify/login-code": {
+      "post": {
+        "operationId": "depositSpotifyLoginCode",
+        "summary": "Leave the one-time Spotify login code the owner typed on the phone, for the touchscreen.",
+        "description": "Keeps the passwordless login code (a six-digit number) Spotify sent the owner by email or SMS, which they typed into the wizard, for the touchscreen to fetch and sign in with (getSpotifyLoginCode), as an alternative to the code to scan at the `spotify` step. It takes the place of any code left before and lasts a few minutes. The code is never answered back nor logged.",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/$defs/DeviceId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/$defs/SpotifyLoginCodeDeposit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Kept."
+          },
+          "400": {
+            "description": "A body that isn't a SpotifyLoginCodeDeposit, or a POST that isn't JSON (`Content-Type: application/json`) from the settings site itself."
+          },
+          "401": {
+            "description": "No login."
+          },
+          "404": {
+            "description": "No such device, not one of the signed-in person's, or an e-paper screen, which has no setup."
+          },
+          "422": {
+            "description": "`invalid`: not a six-digit Spotify login code.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6838,6 +6936,31 @@
         }
       },
       "required": ["status"]
+    },
+    "SpotifyLoginCode": {
+      "description": "A one-time Spotify login code (getSpotifyLoginCode): the six-digit number Spotify sent the owner by email or SMS for a passwordless sign-in, which a touchscreen finishes signing a person in with. A secret, used once and at once, which a touchscreen neither stores nor logs.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[0-9]{6}$",
+          "description": "The six-digit code, as Spotify sent it."
+        }
+      },
+      "required": ["code"]
+    },
+    "SpotifyLoginCodeDeposit": {
+      "description": "What depositSpotifyLoginCode takes: the Spotify login code as the owner typed it on the phone.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "The code as typed; the server trims it. One that isn't six digits is refused as `invalid` (SetupError), not as a malformed body."
+        }
+      },
+      "required": ["code"]
     },
     "SetupStep": {
       "type": "string",
