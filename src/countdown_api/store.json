@@ -7592,7 +7592,7 @@
         "area": {
           "type": ["string", "null"],
           "minLength": 1,
-          "description": "The borough, municipality or county it is in, else the town its weather is for; null with neither."
+          "description": "The borough, municipality or county it is in, else its weather's town; null with neither."
         },
         "postcode_area": {
           "type": "string",

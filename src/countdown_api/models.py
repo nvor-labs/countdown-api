@@ -2983,7 +2983,7 @@ class SetupStops(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     area: Annotated[str, Field(min_length=1)] | None = Field(
-        description="The borough, municipality or county it is in, else the town its weather is for; null with neither.",
+        description="The borough, municipality or county it is in, else its weather's town; null with neither.",
     )
     postcode_area: Annotated[str, Field(min_length=1)] = Field(
         description='The outward half of a UK postcode ("SE17"), or a Norwegian postcode or a US ZIP code whole.',

@@ -2891,7 +2891,7 @@ type SetupStep string
 
 // SetupStops Roughly where a touchscreen being set up is, and the stops near it to offer its owner (getSetupStops).
 type SetupStops struct {
-	// Area The borough, municipality or county it is in, else the town its weather is for; null with neither.
+	// Area The borough, municipality or county it is in, else its weather's town; null with neither.
 	Area *string `json:"area"`
 
 	// BusStops The other stops near it, as in SetupPostcodeAnswer.
