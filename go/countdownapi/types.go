@@ -775,6 +775,7 @@ func (e ProviderStateAPI) Valid() bool {
 const (
 	SetupErrorErrorInvalid      SetupErrorError = "invalid"
 	SetupErrorErrorNoPosition   SetupErrorError = "no_position"
+	SetupErrorErrorNoPostcode   SetupErrorError = "no_postcode"
 	SetupErrorErrorNotAPostcode SetupErrorError = "not_a_postcode"
 	SetupErrorErrorNotAtStep    SetupErrorError = "not_at_step"
 	SetupErrorErrorUnavailable  SetupErrorError = "unavailable"
@@ -788,6 +789,8 @@ func (e SetupErrorError) Valid() bool {
 		return true
 	case SetupErrorErrorNoPosition:
 		return true
+	case SetupErrorErrorNoPostcode:
+		return true
 	case SetupErrorErrorNotAPostcode:
 		return true
 	case SetupErrorErrorNotAtStep:
@@ -795,6 +798,60 @@ func (e SetupErrorError) Valid() bool {
 	case SetupErrorErrorUnavailable:
 		return true
 	case SetupErrorErrorUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SetupPart.
+const (
+	SetupPartAccount       SetupPart = "account"
+	SetupPartLocation      SetupPart = "location"
+	SetupPartPresence      SetupPart = "presence"
+	SetupPartSoloistKey    SetupPart = "soloist_key"
+	SetupPartSoloistSignIn SetupPart = "soloist_sign_in"
+	SetupPartSpotify       SetupPart = "spotify"
+)
+
+// Valid indicates whether the value is a known member of the SetupPart enum.
+func (e SetupPart) Valid() bool {
+	switch e {
+	case SetupPartAccount:
+		return true
+	case SetupPartLocation:
+		return true
+	case SetupPartPresence:
+		return true
+	case SetupPartSoloistKey:
+		return true
+	case SetupPartSoloistSignIn:
+		return true
+	case SetupPartSpotify:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SetupPhoneRequestKind.
+const (
+	SetupPhoneRequestKindLocation          SetupPhoneRequestKind = "location"
+	SetupPhoneRequestKindSpotifyCode       SetupPhoneRequestKind = "spotify_code"
+	SetupPhoneRequestKindSpotifyEmail      SetupPhoneRequestKind = "spotify_email"
+	SetupPhoneRequestKindSpotifyEmailKnown SetupPhoneRequestKind = "spotify_email_known"
+)
+
+// Valid indicates whether the value is a known member of the SetupPhoneRequestKind enum.
+func (e SetupPhoneRequestKind) Valid() bool {
+	switch e {
+	case SetupPhoneRequestKindLocation:
+		return true
+	case SetupPhoneRequestKindSpotifyCode:
+		return true
+	case SetupPhoneRequestKindSpotifyEmail:
+		return true
+	case SetupPhoneRequestKindSpotifyEmailKnown:
 		return true
 	default:
 		return false
@@ -1430,7 +1487,7 @@ type ClaudeMessage struct {
 	AdditionalProperties map[string]any `json:"-"`
 }
 
-// ClaudeRequest What sendClaudeMessage takes: the parts of Anthropic's own Messages request that a touchscreen may set. What is in `messages`, `output_config` and `cache_control` is Anthropic's to say, and is passed on as it came.
+// ClaudeRequest What sendClaudeMessage takes: the parts of Anthropic's own Messages request that a touchscreen may set. What is in `messages`, `tools`, `tool_choice`, `output_config` and `cache_control` is Anthropic's to say, and is passed on as it came.
 type ClaudeRequest struct {
 	// CacheControl Anthropic's `cache_control`, for the prompt cache.
 	CacheControl *map[string]any `json:"cache_control,omitempty"`
@@ -1449,6 +1506,12 @@ type ClaudeRequest struct {
 
 	// System The system prompt.
 	System *string `json:"system,omitempty"`
+
+	// ToolChoice Anthropic's `tool_choice`, for which of them Claude may use.
+	ToolChoice *map[string]any `json:"tool_choice,omitempty"`
+
+	// Tools The tools the touchscreen runs for Claude, as Anthropic's `tools`. One with a `type` other than `custom` is refused: those are Anthropic's own, which cost money, and a touchscreen nobody owns may ask.
+	Tools *[]map[string]any `json:"tools,omitempty"`
 }
 
 // Clip A clip in a touchscreen's inbox (ClipInbox).
@@ -2667,14 +2730,14 @@ type SecretHash = string
 
 // SetupError Why one of the phone wizard's calls was refused (a 409 or 422 of the /device/{device_id}/setup/api routes), as a code the wizard words itself.
 type SetupError struct {
-	// Error `not_at_step`: the setup isn't at the call's step, and getSetup says where it is. The others are each explained with the route that answers them.
+	// Error `not_at_step`: the setup isn't at the call's step, and getSetup says where it is (a guided one has only skipSetupLocation refused so). The others are each explained with the route that answers them.
 	Error SetupErrorError `json:"error"`
 
 	// Us With findSetupPostcode's errors, whether what was typed is shaped like a US ZIP code.
 	Us *bool `json:"us,omitempty"`
 }
 
-// SetupErrorError `not_at_step`: the setup isn't at the call's step, and getSetup says where it is. The others are each explained with the route that answers them.
+// SetupErrorError `not_at_step`: the setup isn't at the call's step, and getSetup says where it is (a guided one has only skipSetupLocation refused so). The others are each explained with the route that answers them.
 type SetupErrorError string
 
 // SetupLocated Whether a touchscreen being set up seems to be in the US (getSetupLocation).
@@ -2682,6 +2745,24 @@ type SetupLocated struct {
 	// Us True where a postcode is a ZIP code.
 	Us bool `json:"us"`
 }
+
+// SetupPart A part of a touchscreen's setup that a guided one has to have done to finish, in whatever order. Each is as the step of its name (SetupStep), but `location` can't be skipped.
+type SetupPart string
+
+// SetupPhoneRequest The one thing the owner's phone is asked for in a guided setup, which it shows and nothing else. A new one takes the place of the one before. It waits until the phone has left what it asks for (depositSpotifyLoginEmail, depositSpotifyLoginCode, or a location saved), the touchscreen withdraws it, or the touchscreen changes hands.
+type SetupPhoneRequest struct {
+	// ID A request's id (SetupPhoneRequest), 16 hex digits, which the touchscreen makes up anew for each.
+	ID SetupPhoneRequestID `json:"id"`
+
+	// Kind `spotify_email`: the owner types their Spotify email. `spotify_email_known`: they said on the touchscreen that it is the one they signed in with, so the phone leaves that by itself (SetupSpotifyTarget's `email`), or asks as for `spotify_email` when the login doesn't say it. `spotify_code`: they type the code Spotify sent them. `location`: they share where they are (saveSetupPosition), or type a postcode (findSetupPostcode, and where that answers stops, which saves nothing yet, saveSetupLocation with none ticked).
+	Kind SetupPhoneRequestKind `json:"kind"`
+}
+
+// SetupPhoneRequestKind `spotify_email`: the owner types their Spotify email. `spotify_email_known`: they said on the touchscreen that it is the one they signed in with, so the phone leaves that by itself (SetupSpotifyTarget's `email`), or asks as for `spotify_email` when the login doesn't say it. `spotify_code`: they type the code Spotify sent them. `location`: they share where they are (saveSetupPosition), or type a postcode (findSetupPostcode, and where that answers stops, which saves nothing yet, saveSetupLocation with none ticked).
+type SetupPhoneRequestKind string
+
+// SetupPhoneRequestID A request's id (SetupPhoneRequest), 16 hex digits, which the touchscreen makes up anew for each.
+type SetupPhoneRequestID = string
 
 // SetupPostcodeAnswer What findSetupPostcode answers: the postcode found, and the stops near it to offer. With none near, the postcode was saved at once and `saved` says what was set; otherwise `saved` is null.
 type SetupPostcodeAnswer struct {
@@ -2707,11 +2788,17 @@ type SetupPostcodeRequest struct {
 
 // SetupReport What a touchscreen reports of its own setup (reportSetup). Every field is optional: one sent replaces what was reported before, and one left out stays as it was.
 type SetupReport struct {
-	// Finished Whether it has finished its setup; once true the step is `done` whatever else is reported.
+	// Finished Whether it has finished its setup; once true the step is `done` whatever else is reported. From a guided setup it counts only with every SetupPart done: otherwise nothing is marked finished, and the answer's `done` shows what is missing.
 	Finished *bool `json:"finished,omitempty"`
+
+	// Guided Whether Claude runs this setup.
+	Guided *bool `json:"guided,omitempty"`
 
 	// PhonePaired Whether its owner's phone is paired with it over Bluetooth.
 	PhonePaired *bool `json:"phone_paired,omitempty"`
+
+	// PhoneRequest What the owner's phone is asked for now, in place of anything it was asked for before; null withdraws it. One that was answered already stays so, however often it is reported.
+	PhoneRequest *SetupPhoneRequest `json:"phone_request"`
 
 	// SoloistDevice The name its Soloist goes by in Spotify.
 	SoloistDevice *string `json:"soloist_device,omitempty"`
@@ -2774,6 +2861,18 @@ type SetupSpotifyTarget struct {
 
 // SetupStatus Where a touchscreen's setup stands (getSetup, reportSetup): the step both it and its owner's phone show.
 type SetupStatus struct {
+	// Done In a guided setup, the parts that are done, in any order. One that stops being true drops out. Left out for a setup that isn't guided.
+	Done *[]SetupPart `json:"done,omitempty"`
+
+	// Guided Whether Claude runs this setup, as the touchscreen reported; left out, it doesn't. The phone then shows what `phone_request` asks for, and not the step.
+	Guided *bool `json:"guided,omitempty"`
+
+	// PhoneAnswered The last of the touchscreen's requests that was answered; left out when none has been. What was answered is never here.
+	PhoneAnswered *SetupPhoneRequestID `json:"phone_answered,omitempty"`
+
+	// PhoneRequest What the owner's phone is being asked for; left out when nothing is waiting.
+	PhoneRequest *SetupPhoneRequest `json:"phone_request,omitempty"`
+
 	// SoloistDevice The name the touchscreen's Soloist goes by in Spotify, as it reported it, for the phone to say which device to pick.
 	SoloistDevice *string `json:"soloist_device,omitempty"`
 
@@ -2783,12 +2882,33 @@ type SetupStatus struct {
 	// SpotifySignIn While the step is `spotify`, the sign-in the server made for the phone from the challenge the touchscreen reported, once it has: the touchscreen asks for its result (getSpotifySignIn) and exchanges Spotify's code with its verifier, as for a sign-in it made itself. A sign-in that lapses is made again, with a new id.
 	SpotifySignIn *SpotifySignIn `json:"spotify_sign_in,omitempty"`
 
-	// Step The first step not yet done.
+	// Step The first step not yet done. A guided setup follows no order, so there only `done` says anything: that it has finished.
 	Step SetupStep `json:"step"`
 }
 
 // SetupStep A step of a touchscreen's setup, in the order they come. `account`: its owner signs in on their phone and makes it theirs, from the code it shows. `spotify`: its first person signs in to Spotify on the phone, until the touchscreen reports it has the sign-in (SetupReport's `spotify_signed_in`). `soloist_key`: the owner pastes the touchscreen's one Soloist API key on the phone, or makes it on the touchscreen (saveSoloistKey), skipped when it already has one. `soloist_sign_in`: they pick the touchscreen in their Spotify app, which signs its Soloist in. `location`: the owner says on the phone where it is (its postcode, weather place and stops), or skips that. `presence`: the touchscreen pairs with the phone over Bluetooth. `done`: the touchscreen has finished.
 type SetupStep string
+
+// SetupStops Roughly where a touchscreen being set up is, and the stops near it to offer its owner (getSetupStops).
+type SetupStops struct {
+	// Area The borough, municipality or county it is in, else its weather's town; null with neither.
+	Area *string `json:"area"`
+
+	// BusStops The other stops near it, as in SetupPostcodeAnswer.
+	BusStops []NearbyStopResult `json:"bus_stops"`
+
+	// PostcodeArea The outward half of a UK postcode ("SE17"), or a Norwegian postcode or a US ZIP code whole.
+	PostcodeArea string `json:"postcode_area"`
+
+	// Stations The stations near it, as in SetupPostcodeAnswer.
+	Stations []NearbyStopResult `json:"stations"`
+}
+
+// SetupStopsSave What saveSetupStops takes, the stops its owner uses.
+type SetupStopsSave struct {
+	// Stops Each the `value` of a result getSetupStops answered, in the config's own shape. With none, the touchscreen shows no departures.
+	Stops []DepartureStop `json:"stops"`
+}
 
 // SetupWizardStatus How the phone wizard bundle for the release a touchscreen runs stands (getSetupWizard, retrySetupWizard).
 type SetupWizardStatus struct {
@@ -3603,6 +3723,9 @@ type RegisterDeviceJSONRequestBody = DeviceRegistration
 // ReportSetupJSONRequestBody defines body for ReportSetup for application/json ContentType.
 type ReportSetupJSONRequestBody = SetupReport
 
+// SaveSetupStopsJSONRequestBody defines body for SaveSetupStops for application/json ContentType.
+type SaveSetupStopsJSONRequestBody = SetupStopsSave
+
 // SaveSoloistKeyJSONRequestBody defines body for SaveSoloistKey for application/json ContentType.
 type SaveSoloistKeyJSONRequestBody = SoloistAPIKey
 
@@ -3617,6 +3740,9 @@ type NearPostcodesJSONRequestBody = NearPostcodesRequest
 
 // SetupPostcodesNearJSONRequestBody defines body for SetupPostcodesNear for application/json ContentType.
 type SetupPostcodesNearJSONRequestBody = NearPostcodesRequest
+
+// SaveSetupPositionJSONRequestBody defines body for SaveSetupPosition for application/json ContentType.
+type SaveSetupPositionJSONRequestBody = NearPostcodesRequest
 
 // FindSetupPostcodeJSONRequestBody defines body for FindSetupPostcode for application/json ContentType.
 type FindSetupPostcodeJSONRequestBody = SetupPostcodeRequest

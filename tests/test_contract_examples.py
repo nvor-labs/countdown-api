@@ -557,8 +557,11 @@ def test_a_touchscreen_joins_the_admins_tailnet_with_a_short_lived_key() -> None
 def test_a_touchscreen_asks_claude_through_the_server_with_no_key_of_its_own() -> None:
     asked = check("ClaudeRequest", TOUCHSCREEN["claude_request"])
     assert asked.max_tokens <= 4096
-    # Only what the contract names is passed on: no tools, no streaming.
-    for more in ({"tools": []}, {"stream": True}):
+    # It may offer Claude tools of its own, and only what the contract names is passed on: no streaming.
+    tools = check("ClaudeRequest", TOUCHSCREEN["claude_tools_request"]).tools
+    assert tools is not None
+    assert [tool["name"] for tool in tools] == ["ask_phone"]
+    for more in ({"tools": [{}] * 33}, {"tools": {}}, {"tool_choice": "auto"}, {"stream": True}):
         with pytest.raises(ValidationError):
             models.ClaudeRequest.model_validate(TOUCHSCREEN["claude_request"] | more)
     # The answer is Anthropic's own, with more in it than the contract pins.
@@ -615,7 +618,64 @@ def test_a_touchscreens_setup_is_one_step_that_it_and_the_phone_both_show() -> N
     assert check("SetupStatus", TOUCHSCREEN["setup_done"]).step == "done"
 
 
+def test_a_guided_setup_asks_the_phone_for_one_thing_at_a_time_and_says_what_is_done() -> None:
+    asked = check("SetupReport", TOUCHSCREEN["setup_guided_report"])
+    assert asked.guided
+    assert asked.phone_request is not None
+    waiting = check("SetupStatus", TOUCHSCREEN["setup_guided_waiting"])
+    assert waiting.phone_request == asked.phone_request
+    # Answered, it waits no more, and only which one it was is said.
+    answered = check("SetupStatus", TOUCHSCREEN["setup_guided_answered"])
+    assert answered.phone_request is None
+    assert answered.phone_answered == asked.phone_request.id
+    # Null withdraws one.
+    assert check("SetupReport", {"phone_request": None}).phone_request is None
+
+    # It has finished only with every part done.
+    parts = set(contract()["$defs"]["SetupPart"]["enum"])
+    unfinished = check("SetupStatus", TOUCHSCREEN["setup_guided_unfinished"])
+    assert unfinished.step != "done"
+    assert parts - set(unfinished.done or ()) == {"location"}
+    done = check("SetupStatus", TOUCHSCREEN["setup_guided_done"])
+    assert done.step == "done"
+    assert set(done.done or ()) == parts
+    # A setup that isn't guided says nothing of any of it.
+    for name in ("setup_account", "setup_spotify", "setup_on_screen", "setup_location", "setup_done"):
+        assert not {"guided", "done", "phone_request", "phone_answered"} & set(TOUCHSCREEN[name])
+
+    jsonschema = pytest.importorskip("jsonschema")
+    for wrong in (
+        {"id": "1", "kind": "location"},
+        {"id": "9f2c4b7a1e6d8035", "kind": "soloist_key"},
+        {"kind": "location"},
+    ):
+        with pytest.raises(jsonschema.ValidationError):
+            check_schema("SetupPhoneRequest", wrong)
+    for wrong in ({"step": "done", "done": ["wifi"]}, {"step": "done", "done": ["account", "account"]}):
+        with pytest.raises(jsonschema.ValidationError):
+            check_schema("SetupStatus", wrong)
+
+
 WIZARD = fixtures.load("setup_wizard.json")
+
+
+def test_a_guided_setup_saves_the_phones_position_and_offers_the_stops_near_it() -> None:
+    # The phone's position alone is saved as the postcode nearest it, with no stops.
+    alone = check("SetupSaved", WIZARD["position_saved"])
+    assert alone.postcode == LOCATE["near_postcodes"][0]["postcode"]
+    assert alone.stop_count == 0
+    stops = check("SetupStops", TOUCHSCREEN["setup_stops"])
+    postcode = check("Postcode", WIZARD["london_stops"]["postcode"])
+    assert stops.area == postcode.admin_district
+    # Half of the postcode, and no position.
+    assert stops.postcode_area == postcode.postcode.split()[0]
+    assert postcode.postcode not in json.dumps(TOUCHSCREEN["setup_stops"])
+    for kind in ("stations", "bus_stops"):
+        assert TOUCHSCREEN["setup_stops"][kind] == WIZARD["london_stops"][kind]
+    # The ones they use are some of those, each by its value.
+    save = check("SetupStopsSave", TOUCHSCREEN["setup_stops_save"])
+    assert save.stops
+    assert all(stop in [offered.value for offered in (*stops.stations, *stops.bus_stops)] for stop in save.stops)
 
 
 def test_the_phone_wizards_bundle_is_ready_at_an_address_or_says_why_not() -> None:

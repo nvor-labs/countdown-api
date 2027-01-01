@@ -346,7 +346,7 @@ export interface paths {
     put?: never;
     /**
      * A message to Claude, for a touchscreen.
-     * @description Passes a touchscreen's request on to Claude's Messages API (POST /v1/messages) with the server's own API key, which never reaches a device, and answers what Claude answered. Claude guides a touchscreen's first setup this way. The path ends as Anthropic's own does, so a touchscreen's service can use Anthropic's SDK with `/api/devices/claude` on this server as its base URL and the device's bearer as its token. Only what ClaudeRequest has is passed on: no tools and no streaming. A touchscreen nobody owns yet may ask too, as its setup starts before it has an owner, but all of those share one small allowance. It is never answered to a web page on another origin (no CORS headers): the touchscreen's own service asks, not its page. Neither the request nor the answer is kept or logged.
+     * @description Passes a touchscreen's request on to Claude's Messages API (POST /v1/messages) with the server's own API key, which never reaches a device, and answers what Claude answered. Claude guides a touchscreen's first setup this way. The path ends as Anthropic's own does, so a touchscreen's service can use Anthropic's SDK with `/api/devices/claude` on this server as its base URL and the device's bearer as its token. Only what ClaudeRequest has is passed on: no streaming, and no tools but the touchscreen's own. A touchscreen nobody owns yet may ask too, as its setup starts before it has an owner, but all of those share one small allowance. It is never answered to a web page on another origin (no CORS headers): the touchscreen's own service asks, not its page. Neither the request nor the answer is kept or logged.
      */
     post: operations["sendClaudeMessage"];
     delete?: never;
@@ -449,9 +449,33 @@ export interface paths {
     get: operations["getSetup"];
     /**
      * What a touchscreen tells the server of its own setup.
-     * @description What only the touchscreen knows of its setup (SetupReport): the PKCE challenge for its first person's Spotify sign-in and whether that is done, the name its Soloist goes by in Spotify and whether it has signed in, whether its owner's phone is paired over Bluetooth, and that it has finished. Each field sent replaces what was reported before, and one left out stays as it was, so an empty report only says the touchscreen takes part. It reports first before it is paired, as soon as it has registered, so that the server can send its owner's phone on to Spotify the moment the touchscreen is theirs (spotifySignInPage), without waiting for the touchscreen to ask. Answers the setup as it then stands, as getSetup does.
+     * @description What only the touchscreen knows of its setup (SetupReport): the PKCE challenge for its first person's Spotify sign-in and whether that is done, the name its Soloist goes by in Spotify and whether it has signed in, whether its owner's phone is paired over Bluetooth, and that it has finished. Each field sent replaces what was reported before, and one left out stays as it was, so an empty report only says the touchscreen takes part. It reports first before it is paired, as soon as it has registered, so that the server can send its owner's phone on to Spotify the moment the touchscreen is theirs (spotifySignInPage), without waiting for the touchscreen to ask. In a guided setup it also says what the owner's phone is asked for now (SetupPhoneRequest). Answers the setup as it then stands, as getSetup does.
      */
     put: operations["reportSetup"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/devices/setup/stops": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The stops near a touchscreen being set up, to offer its owner.
+     * @description Roughly where the touchscreen is, as its owner said on their phone, and the stations and bus stops near it, as findSetupPostcode answers them (SetupStops), for Claude to ask in a guided setup which ones they use. It has neither the position nor a whole UK postcode. The stops answered are the ones saveSetupStops then takes.
+     */
+    get: operations["getSetupStops"];
+    /**
+     * Save the stops the owner of a touchscreen being set up uses.
+     * @description Saves the stops as the ones the touchscreen shows departures from (its config's arrivals), in place of any it had. Only stops that getSetupStops last answered are taken, each by its result's `value`.
+     */
+    put: operations["saveSetupStops"];
     post?: never;
     delete?: never;
     options?: never;
@@ -1071,6 +1095,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/device/{device_id}/setup/api/location/position": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Save where the phone is as where the touchscreen is.
+     * @description Finds the postcode nearest the position the phone found for itself (or in the US the ZIP code it lies in) and saves it at once, as saveSetupLocation does with that position as the phone's and no stops: the postcode, the weather's place and where its bike share is around. For a guided setup, where the owner only shares where they are, and Claude offers the stops on the touchscreen afterwards (getSetupStops). A POST, so the position is never part of an address; it isn't logged.
+     */
+    post: operations["saveSetupPosition"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/device/{device_id}/setup/api/location/save": {
     parameters: {
       query?: never;
@@ -1102,7 +1146,7 @@ export interface paths {
     put?: never;
     /**
      * Leave where the touchscreen is for later, which ends the location step.
-     * @description Ends the location step with nothing saved: the owner sets the place in the touchscreen's settings whenever they like. During the setup only: at any other step, and after the setup, it changes nothing, and is a 204 all the same.
+     * @description Ends the location step with nothing saved: the owner sets the place in the touchscreen's settings whenever they like. During the setup only: at any other step, and after the setup, it changes nothing, and is a 204 all the same. A guided setup has no skip.
      */
     post: operations["skipSetupLocation"];
     delete?: never;
@@ -2121,7 +2165,7 @@ export interface components {
       /** @description The seconds the key can still be used for. */
       expires_in: number;
     };
-    /** @description What sendClaudeMessage takes: the parts of Anthropic's own Messages request that a touchscreen may set. What is in `messages`, `output_config` and `cache_control` is Anthropic's to say, and is passed on as it came. */
+    /** @description What sendClaudeMessage takes: the parts of Anthropic's own Messages request that a touchscreen may set. What is in `messages`, `tools`, `tool_choice`, `output_config` and `cache_control` is Anthropic's to say, and is passed on as it came. */
     ClaudeRequest: {
       /** @description The model's ID, one of those the server uses. */
       model: string;
@@ -2131,6 +2175,10 @@ export interface components {
       system?: string;
       /** @description The conversation so far, oldest first, as Anthropic's `messages`. */
       messages: Record<string, never>[];
+      /** @description The tools the touchscreen runs for Claude, as Anthropic's `tools`. One with a `type` other than `custom` is refused: those are Anthropic's own, which cost money, and a touchscreen nobody owns may ask. */
+      tools?: Record<string, never>[];
+      /** @description Anthropic's `tool_choice`, for which of them Claude may use. */
+      tool_choice?: Record<string, never>;
       /** @description Anthropic's `output_config`, such as the effort and the answer's JSON schema. */
       output_config?: Record<string, never>;
       /** @description Anthropic's `cache_control`, for the prompt cache. */
@@ -2203,9 +2251,25 @@ export interface components {
      * @enum {string}
      */
     SetupStep: "account" | "spotify" | "soloist_key" | "soloist_sign_in" | "location" | "presence" | "done";
+    /**
+     * @description A part of a touchscreen's setup that a guided one has to have done to finish, in whatever order. Each is as the step of its name (SetupStep), but `location` can't be skipped.
+     * @enum {string}
+     */
+    SetupPart: "account" | "spotify" | "soloist_key" | "soloist_sign_in" | "location" | "presence";
+    /** @description A request's id (SetupPhoneRequest), 16 hex digits, which the touchscreen makes up anew for each. */
+    SetupPhoneRequestId: string;
+    /** @description The one thing the owner's phone is asked for in a guided setup, which it shows and nothing else. A new one takes the place of the one before. It waits until the phone has left what it asks for (depositSpotifyLoginEmail, depositSpotifyLoginCode, or a location saved), the touchscreen withdraws it, or the touchscreen changes hands. */
+    SetupPhoneRequest: {
+      id: components["schemas"]["SetupPhoneRequestId"];
+      /**
+       * @description `spotify_email`: the owner types their Spotify email. `spotify_email_known`: they said on the touchscreen that it is the one they signed in with, so the phone leaves that by itself (SetupSpotifyTarget's `email`), or asks as for `spotify_email` when the login doesn't say it. `spotify_code`: they type the code Spotify sent them. `location`: they share where they are (saveSetupPosition), or type a postcode (findSetupPostcode, and where that answers stops, which saves nothing yet, saveSetupLocation with none ticked).
+       * @enum {string}
+       */
+      kind: "spotify_email" | "spotify_email_known" | "spotify_code" | "location";
+    };
     /** @description Where a touchscreen's setup stands (getSetup, reportSetup): the step both it and its owner's phone show. */
     SetupStatus: {
-      /** @description The first step not yet done. */
+      /** @description The first step not yet done. A guided setup follows no order, so there only `done` says anything: that it has finished. */
       step: components["schemas"]["SetupStep"];
       /** @description While the step is `spotify`, the sign-in the server made for the phone from the challenge the touchscreen reported, once it has: the touchscreen asks for its result (getSpotifySignIn) and exchanges Spotify's code with its verifier, as for a sign-in it made itself. A sign-in that lapses is made again, with a new id. */
       spotify_sign_in?: components["schemas"]["SpotifySignIn"];
@@ -2213,6 +2277,14 @@ export interface components {
       soloist_device?: string;
       /** @description Whether the touchscreen signs its first person in to Spotify on its own screen, as it reported; left out, it doesn't. At the `spotify` step the phone then asks for their Spotify email and the code Spotify sends them, and leaves both for the touchscreen (depositSpotifyLoginEmail, depositSpotifyLoginCode), rather than going to Spotify itself, which it still can (setupSpotifySignIn). */
       spotify_on_screen?: boolean;
+      /** @description Whether Claude runs this setup, as the touchscreen reported; left out, it doesn't. The phone then shows what `phone_request` asks for, and not the step. */
+      guided?: boolean;
+      /** @description In a guided setup, the parts that are done, in any order. One that stops being true drops out. Left out for a setup that isn't guided. */
+      done?: components["schemas"]["SetupPart"][];
+      /** @description What the owner's phone is being asked for; left out when nothing is waiting. */
+      phone_request?: components["schemas"]["SetupPhoneRequest"];
+      /** @description The last of the touchscreen's requests that was answered; left out when none has been. What was answered is never here. */
+      phone_answered?: components["schemas"]["SetupPhoneRequestId"];
     };
     /** @description What a touchscreen reports of its own setup (reportSetup). Every field is optional: one sent replaces what was reported before, and one left out stays as it was. */
     SetupReport: {
@@ -2228,8 +2300,12 @@ export interface components {
       soloist_signed_in?: boolean;
       /** @description Whether its owner's phone is paired with it over Bluetooth. */
       phone_paired?: boolean;
-      /** @description Whether it has finished its setup; once true the step is `done` whatever else is reported. */
+      /** @description Whether it has finished its setup; once true the step is `done` whatever else is reported. From a guided setup it counts only with every SetupPart done: otherwise nothing is marked finished, and the answer's `done` shows what is missing. */
       finished?: boolean;
+      /** @description Whether Claude runs this setup. */
+      guided?: boolean;
+      /** @description What the owner's phone is asked for now, in place of anything it was asked for before; null withdraws it. One that was answered already stays so, however often it is reported. */
+      phone_request?: components["schemas"]["SetupPhoneRequest"] | null;
     };
     /** @description The body of a POST that says nothing (retrySetupWizard, setupSpotifySignIn, skipSetupLocation): `{}`. Sent all the same, as JSON, because the settings site takes a POST from its own pages only as JSON. */
     EmptyRequest: Record<string, never>;
@@ -2297,13 +2373,29 @@ export interface components {
       /** @description The stations and bus stops ticked, each the `value` of its result (NearbyStopResult), in the config's own shape. With none, the touchscreen's stops stay as they were. */
       stops?: components["schemas"]["DepartureStop"][];
     };
+    /** @description Roughly where a touchscreen being set up is, and the stops near it to offer its owner (getSetupStops). */
+    SetupStops: {
+      /** @description The borough, municipality or county it is in, else its weather's town; null with neither. */
+      area: string | null;
+      /** @description The outward half of a UK postcode ("SE17"), or a Norwegian postcode or a US ZIP code whole. */
+      postcode_area: string;
+      /** @description The stations near it, as in SetupPostcodeAnswer. */
+      stations: components["schemas"]["NearbyStopResult"][];
+      /** @description The other stops near it, as in SetupPostcodeAnswer. */
+      bus_stops: components["schemas"]["NearbyStopResult"][];
+    };
+    /** @description What saveSetupStops takes, the stops its owner uses. */
+    SetupStopsSave: {
+      /** @description Each the `value` of a result getSetupStops answered, in the config's own shape. With none, the touchscreen shows no departures. */
+      stops: components["schemas"]["DepartureStop"][];
+    };
     /** @description Why one of the phone wizard's calls was refused (a 409 or 422 of the /device/{device_id}/setup/api routes), as a code the wizard words itself. */
     SetupError: {
       /**
-       * @description `not_at_step`: the setup isn't at the call's step, and getSetup says where it is. The others are each explained with the route that answers them.
+       * @description `not_at_step`: the setup isn't at the call's step, and getSetup says where it is (a guided one has only skipSetupLocation refused so). The others are each explained with the route that answers them.
        * @enum {string}
        */
-      error: "not_at_step" | "invalid" | "no_position" | "not_a_postcode" | "unknown" | "unavailable";
+      error: "not_at_step" | "invalid" | "no_position" | "no_postcode" | "not_a_postcode" | "unknown" | "unavailable";
       /** @description With findSetupPostcode's errors, whether what was typed is shaped like a US ZIP code. */
       us?: boolean;
     };
@@ -3221,6 +3313,9 @@ export type SpotifyLoginCodeDeposit = components["schemas"]["SpotifyLoginCodeDep
 export type SpotifyLoginEmail = components["schemas"]["SpotifyLoginEmail"];
 export type SpotifyLoginEmailDeposit = components["schemas"]["SpotifyLoginEmailDeposit"];
 export type SetupStep = components["schemas"]["SetupStep"];
+export type SetupPart = components["schemas"]["SetupPart"];
+export type SetupPhoneRequestId = components["schemas"]["SetupPhoneRequestId"];
+export type SetupPhoneRequest = components["schemas"]["SetupPhoneRequest"];
 export type SetupStatus = components["schemas"]["SetupStatus"];
 export type SetupReport = components["schemas"]["SetupReport"];
 export type EmptyRequest = components["schemas"]["EmptyRequest"];
@@ -3232,6 +3327,8 @@ export type SetupPostcodeRequest = components["schemas"]["SetupPostcodeRequest"]
 export type SetupSaved = components["schemas"]["SetupSaved"];
 export type SetupPostcodeAnswer = components["schemas"]["SetupPostcodeAnswer"];
 export type SetupSaveRequest = components["schemas"]["SetupSaveRequest"];
+export type SetupStops = components["schemas"]["SetupStops"];
+export type SetupStopsSave = components["schemas"]["SetupStopsSave"];
 export type SetupError = components["schemas"]["SetupError"];
 export type DeviceAccount = components["schemas"]["DeviceAccount"];
 export type AccountLink = components["schemas"]["AccountLink"];
@@ -4323,7 +4420,7 @@ export interface operations {
           "application/json": components["schemas"]["ClaudeMessage"];
         };
       };
-      /** @description A body that isn't a ClaudeRequest, or a model the server doesn't use. */
+      /** @description A body that isn't a ClaudeRequest, a model the server doesn't use, or a tool of Anthropic's own. */
       400: {
         headers: {
           [name: string]: unknown;
@@ -4630,6 +4727,92 @@ export interface operations {
       };
       /** @description The device isn't a touchscreen. */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getSetupStops: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Where it is, and the stops near it, possibly none. */
+      200: {
+        headers: {
+          /** @description Always `no-store`, so nothing keeps the answer. */
+          "Cache-Control"?: "no-store";
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SetupStops"];
+        };
+      };
+      /** @description A missing or unknown secret. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The touchscreen has no location yet, or the device isn't a touchscreen someone owns. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The postcode's source couldn't be asked where it is. */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  saveSetupStops: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetupStopsSave"];
+      };
+    };
+    responses: {
+      /** @description Saved. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description A body that isn't a SetupStopsSave, or a stop that wasn't just offered. Nothing was saved. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description A missing or unknown secret. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The device isn't a paired touchscreen, or its owner doesn't approve the save. */
+      403: {
         headers: {
           [name: string]: unknown;
         };
@@ -5882,7 +6065,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description `not_at_step`: the setup isn't at `spotify`. */
+      /** @description `not_at_step`: the setup isn't at `spotify`, and isn't guided. */
       409: {
         headers: {
           [name: string]: unknown;
@@ -6091,7 +6274,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description `not_at_step`: the touchscreen's setup is under way at another step than `location`; after the setup there is no such refusal. */
+      /** @description `not_at_step`: the touchscreen's setup is under way at another step than `location`, and isn't guided; after the setup there is no such refusal. */
       409: {
         headers: {
           [name: string]: unknown;
@@ -6149,7 +6332,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description `not_at_step`: the touchscreen's setup is under way at another step than `location`; after the setup there is no such refusal. */
+      /** @description `not_at_step`: the touchscreen's setup is under way at another step than `location`, and isn't guided; after the setup there is no such refusal. */
       409: {
         headers: {
           [name: string]: unknown;
@@ -6216,7 +6399,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description `not_at_step`: the touchscreen's setup is under way at another step than `location`; after the setup there is no such refusal. */
+      /** @description `not_at_step`: the touchscreen's setup is under way at another step than `location`, and isn't guided; after the setup there is no such refusal. */
       409: {
         headers: {
           [name: string]: unknown;
@@ -6226,6 +6409,73 @@ export interface operations {
         };
       };
       /** @description `not_a_postcode`: not shaped like a postcode or ZIP code. `unknown`: shaped like one, but there is none such. `unavailable`: the lookup can't be asked just now. Each with `us`, for what to call it. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SetupError"];
+        };
+      };
+    };
+  };
+  saveSetupPosition: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        device_id: components["schemas"]["DeviceId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NearPostcodesRequest"];
+      };
+    };
+    responses: {
+      /** @description What was saved. */
+      200: {
+        headers: {
+          /** @description Always `no-store`, so nothing keeps the answer. */
+          "Cache-Control"?: "no-store";
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SetupSaved"];
+        };
+      };
+      /** @description A body that isn't an object, or a POST that isn't JSON (`Content-Type: application/json`) from the settings site itself. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No login. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such device, or not one of the signed-in person's. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description `not_at_step`: the touchscreen's setup is under way at another step than `location`, and isn't guided; after the setup there is no such refusal. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SetupError"];
+        };
+      };
+      /** @description `no_position`: the latitude and longitude sent aren't a position. `no_postcode`: no UK postcode or US ZIP code is near it (in Norway, say), so the owner types theirs (findSetupPostcode). `unavailable`: the lookup can't be asked, or it couldn't be saved, just now. Nothing was saved. */
       422: {
         headers: {
           [name: string]: unknown;
@@ -6283,7 +6533,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description `not_at_step`: the touchscreen's setup is under way at another step than `location`; after the setup there is no such refusal. */
+      /** @description `not_at_step`: the touchscreen's setup is under way at another step than `location`, and isn't guided; after the setup there is no such refusal. */
       409: {
         headers: {
           [name: string]: unknown;
@@ -6345,6 +6595,15 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description `not_at_step`: the setup is guided and hasn't finished, so the location can't be skipped. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SetupError"];
+        };
       };
     };
   };

@@ -1771,7 +1771,7 @@
       "post": {
         "operationId": "sendClaudeMessage",
         "summary": "A message to Claude, for a touchscreen.",
-        "description": "Passes a touchscreen's request on to Claude's Messages API (POST /v1/messages) with the server's own API key, which never reaches a device, and answers what Claude answered. Claude guides a touchscreen's first setup this way. The path ends as Anthropic's own does, so a touchscreen's service can use Anthropic's SDK with `/api/devices/claude` on this server as its base URL and the device's bearer as its token. Only what ClaudeRequest has is passed on: no tools and no streaming. A touchscreen nobody owns yet may ask too, as its setup starts before it has an owner, but all of those share one small allowance. It is never answered to a web page on another origin (no CORS headers): the touchscreen's own service asks, not its page. Neither the request nor the answer is kept or logged.",
+        "description": "Passes a touchscreen's request on to Claude's Messages API (POST /v1/messages) with the server's own API key, which never reaches a device, and answers what Claude answered. Claude guides a touchscreen's first setup this way. The path ends as Anthropic's own does, so a touchscreen's service can use Anthropic's SDK with `/api/devices/claude` on this server as its base URL and the device's bearer as its token. Only what ClaudeRequest has is passed on: no streaming, and no tools but the touchscreen's own. A touchscreen nobody owns yet may ask too, as its setup starts before it has an owner, but all of those share one small allowance. It is never answered to a web page on another origin (no CORS headers): the touchscreen's own service asks, not its page. Neither the request nor the answer is kept or logged.",
         "security": [
           {
             "deviceSecret": []
@@ -1811,7 +1811,7 @@
             }
           },
           "400": {
-            "description": "A body that isn't a ClaudeRequest, or a model the server doesn't use."
+            "description": "A body that isn't a ClaudeRequest, a model the server doesn't use, or a tool of Anthropic's own."
           },
           "401": {
             "description": "A missing or unknown secret."
@@ -2071,7 +2071,7 @@
       "put": {
         "operationId": "reportSetup",
         "summary": "What a touchscreen tells the server of its own setup.",
-        "description": "What only the touchscreen knows of its setup (SetupReport): the PKCE challenge for its first person's Spotify sign-in and whether that is done, the name its Soloist goes by in Spotify and whether it has signed in, whether its owner's phone is paired over Bluetooth, and that it has finished. Each field sent replaces what was reported before, and one left out stays as it was, so an empty report only says the touchscreen takes part. It reports first before it is paired, as soon as it has registered, so that the server can send its owner's phone on to Spotify the moment the touchscreen is theirs (spotifySignInPage), without waiting for the touchscreen to ask. Answers the setup as it then stands, as getSetup does.",
+        "description": "What only the touchscreen knows of its setup (SetupReport): the PKCE challenge for its first person's Spotify sign-in and whether that is done, the name its Soloist goes by in Spotify and whether it has signed in, whether its owner's phone is paired over Bluetooth, and that it has finished. Each field sent replaces what was reported before, and one left out stays as it was, so an empty report only says the touchscreen takes part. It reports first before it is paired, as soon as it has registered, so that the server can send its owner's phone on to Spotify the moment the touchscreen is theirs (spotifySignInPage), without waiting for the touchscreen to ask. In a guided setup it also says what the owner's phone is asked for now (SetupPhoneRequest). Answers the setup as it then stands, as getSetup does.",
         "security": [
           {
             "deviceSecret": []
@@ -2109,6 +2109,90 @@
           },
           "409": {
             "description": "The device isn't a touchscreen."
+          }
+        },
+        "x-examples": ["touchscreen.json"]
+      }
+    },
+    "/api/devices/setup/stops": {
+      "get": {
+        "operationId": "getSetupStops",
+        "summary": "The stops near a touchscreen being set up, to offer its owner.",
+        "description": "Roughly where the touchscreen is, as its owner said on their phone, and the stations and bus stops near it, as findSetupPostcode answers them (SetupStops), for Claude to ask in a guided setup which ones they use. It has neither the position nor a whole UK postcode. The stops answered are the ones saveSetupStops then takes.",
+        "security": [
+          {
+            "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where it is, and the stops near it, possibly none.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`, so nothing keeps the answer.",
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/$defs/SetupStops"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A missing or unknown secret."
+          },
+          "409": {
+            "description": "The touchscreen has no location yet, or the device isn't a touchscreen someone owns."
+          },
+          "502": {
+            "description": "The postcode's source couldn't be asked where it is."
+          }
+        },
+        "x-examples": ["touchscreen.json"]
+      },
+      "put": {
+        "operationId": "saveSetupStops",
+        "summary": "Save the stops the owner of a touchscreen being set up uses.",
+        "description": "Saves the stops as the ones the touchscreen shows departures from (its config's arrivals), in place of any it had. Only stops that getSetupStops last answered are taken, each by its result's `value`.",
+        "security": [
+          {
+            "deviceSecret": []
+          },
+          {
+            "deviceOAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/$defs/SetupStopsSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved."
+          },
+          "400": {
+            "description": "A body that isn't a SetupStopsSave, or a stop that wasn't just offered. Nothing was saved."
+          },
+          "401": {
+            "description": "A missing or unknown secret."
+          },
+          "403": {
+            "description": "The device isn't a paired touchscreen, or its owner doesn't approve the save."
           }
         },
         "x-examples": ["touchscreen.json"]
@@ -3393,7 +3477,7 @@
             "description": "No such device, or not one of the signed-in person's."
           },
           "409": {
-            "description": "`not_at_step`: the setup isn't at `spotify`.",
+            "description": "`not_at_step`: the setup isn't at `spotify`, and isn't guided.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3604,7 +3688,7 @@
             "description": "No such device, or not one of the signed-in person's."
           },
           "409": {
-            "description": "`not_at_step`: the touchscreen's setup is under way at another step than `location`; after the setup there is no such refusal.",
+            "description": "`not_at_step`: the touchscreen's setup is under way at another step than `location`, and isn't guided; after the setup there is no such refusal.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3676,7 +3760,7 @@
             "description": "No such device, or not one of the signed-in person's."
           },
           "409": {
-            "description": "`not_at_step`: the touchscreen's setup is under way at another step than `location`; after the setup there is no such refusal.",
+            "description": "`not_at_step`: the touchscreen's setup is under way at another step than `location`, and isn't guided; after the setup there is no such refusal.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3754,7 +3838,7 @@
             "description": "No such device, or not one of the signed-in person's."
           },
           "409": {
-            "description": "`not_at_step`: the touchscreen's setup is under way at another step than `location`; after the setup there is no such refusal.",
+            "description": "`not_at_step`: the touchscreen's setup is under way at another step than `location`, and isn't guided; after the setup there is no such refusal.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3765,6 +3849,84 @@
           },
           "422": {
             "description": "`not_a_postcode`: not shaped like a postcode or ZIP code. `unknown`: shaped like one, but there is none such. `unavailable`: the lookup can't be asked just now. Each with `us`, for what to call it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/$defs/SetupError"
+                }
+              }
+            }
+          }
+        },
+        "x-examples": ["setup_wizard.json", "locate.json"]
+      }
+    },
+    "/device/{device_id}/setup/api/location/position": {
+      "post": {
+        "operationId": "saveSetupPosition",
+        "summary": "Save where the phone is as where the touchscreen is.",
+        "description": "Finds the postcode nearest the position the phone found for itself (or in the US the ZIP code it lies in) and saves it at once, as saveSetupLocation does with that position as the phone's and no stops: the postcode, the weather's place and where its bike share is around. For a guided setup, where the owner only shares where they are, and Claude offers the stops on the touchscreen afterwards (getSetupStops). A POST, so the position is never part of an address; it isn't logged.",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/$defs/DeviceId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/$defs/NearPostcodesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was saved.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`, so nothing keeps the answer.",
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/$defs/SetupSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A body that isn't an object, or a POST that isn't JSON (`Content-Type: application/json`) from the settings site itself."
+          },
+          "401": {
+            "description": "No login."
+          },
+          "404": {
+            "description": "No such device, or not one of the signed-in person's."
+          },
+          "409": {
+            "description": "`not_at_step`: the touchscreen's setup is under way at another step than `location`, and isn't guided; after the setup there is no such refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/$defs/SetupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`no_position`: the latitude and longitude sent aren't a position. `no_postcode`: no UK postcode or US ZIP code is near it (in Norway, say), so the owner types theirs (findSetupPostcode). `unavailable`: the lookup can't be asked, or it couldn't be saved, just now. Nothing was saved.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3832,7 +3994,7 @@
             "description": "No such device, or not one of the signed-in person's."
           },
           "409": {
-            "description": "`not_at_step`: the touchscreen's setup is under way at another step than `location`; after the setup there is no such refusal.",
+            "description": "`not_at_step`: the touchscreen's setup is under way at another step than `location`, and isn't guided; after the setup there is no such refusal.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3859,7 +4021,7 @@
       "post": {
         "operationId": "skipSetupLocation",
         "summary": "Leave where the touchscreen is for later, which ends the location step.",
-        "description": "Ends the location step with nothing saved: the owner sets the place in the touchscreen's settings whenever they like. During the setup only: at any other step, and after the setup, it changes nothing, and is a 204 all the same.",
+        "description": "Ends the location step with nothing saved: the owner sets the place in the touchscreen's settings whenever they like. During the setup only: at any other step, and after the setup, it changes nothing, and is a 204 all the same. A guided setup has no skip.",
         "parameters": [
           {
             "name": "device_id",
@@ -3892,6 +4054,16 @@
           },
           "404": {
             "description": "No such device, or not one of the signed-in person's."
+          },
+          "409": {
+            "description": "`not_at_step`: the setup is guided and hasn't finished, so the location can't be skipped.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/$defs/SetupError"
+                }
+              }
+            }
           }
         },
         "x-examples": ["setup_wizard.json"]
@@ -6900,7 +7072,7 @@
       "required": ["key", "expires_in"]
     },
     "ClaudeRequest": {
-      "description": "What sendClaudeMessage takes: the parts of Anthropic's own Messages request that a touchscreen may set. What is in `messages`, `output_config` and `cache_control` is Anthropic's to say, and is passed on as it came.",
+      "description": "What sendClaudeMessage takes: the parts of Anthropic's own Messages request that a touchscreen may set. What is in `messages`, `tools`, `tool_choice`, `output_config` and `cache_control` is Anthropic's to say, and is passed on as it came.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -6929,6 +7101,18 @@
             "type": "object"
           },
           "description": "The conversation so far, oldest first, as Anthropic's `messages`."
+        },
+        "tools": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object"
+          },
+          "description": "The tools the touchscreen runs for Claude, as Anthropic's `tools`. One with a `type` other than `custom` is refused: those are Anthropic's own, which cost money, and a touchscreen nobody owns may ask."
+        },
+        "tool_choice": {
+          "type": "object",
+          "description": "Anthropic's `tool_choice`, for which of them Claude may use."
         },
         "output_config": {
           "type": "object",
@@ -7091,6 +7275,32 @@
       "enum": ["account", "spotify", "soloist_key", "soloist_sign_in", "location", "presence", "done"],
       "description": "A step of a touchscreen's setup, in the order they come. `account`: its owner signs in on their phone and makes it theirs, from the code it shows. `spotify`: its first person signs in to Spotify on the phone, until the touchscreen reports it has the sign-in (SetupReport's `spotify_signed_in`). `soloist_key`: the owner pastes the touchscreen's one Soloist API key on the phone, or makes it on the touchscreen (saveSoloistKey), skipped when it already has one. `soloist_sign_in`: they pick the touchscreen in their Spotify app, which signs its Soloist in. `location`: the owner says on the phone where it is (its postcode, weather place and stops), or skips that. `presence`: the touchscreen pairs with the phone over Bluetooth. `done`: the touchscreen has finished."
     },
+    "SetupPart": {
+      "type": "string",
+      "enum": ["account", "spotify", "soloist_key", "soloist_sign_in", "location", "presence"],
+      "description": "A part of a touchscreen's setup that a guided one has to have done to finish, in whatever order. Each is as the step of its name (SetupStep), but `location` can't be skipped."
+    },
+    "SetupPhoneRequestId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$",
+      "description": "A request's id (SetupPhoneRequest), 16 hex digits, which the touchscreen makes up anew for each."
+    },
+    "SetupPhoneRequest": {
+      "description": "The one thing the owner's phone is asked for in a guided setup, which it shows and nothing else. A new one takes the place of the one before. It waits until the phone has left what it asks for (depositSpotifyLoginEmail, depositSpotifyLoginCode, or a location saved), the touchscreen withdraws it, or the touchscreen changes hands.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/SetupPhoneRequestId"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["spotify_email", "spotify_email_known", "spotify_code", "location"],
+          "description": "`spotify_email`: the owner types their Spotify email. `spotify_email_known`: they said on the touchscreen that it is the one they signed in with, so the phone leaves that by itself (SetupSpotifyTarget's `email`), or asks as for `spotify_email` when the login doesn't say it. `spotify_code`: they type the code Spotify sent them. `location`: they share where they are (saveSetupPosition), or type a postcode (findSetupPostcode, and where that answers stops, which saves nothing yet, saveSetupLocation with none ticked)."
+        }
+      },
+      "required": ["id", "kind"]
+    },
     "SetupStatus": {
       "description": "Where a touchscreen's setup stands (getSetup, reportSetup): the step both it and its owner's phone show.",
       "type": "object",
@@ -7098,7 +7308,7 @@
       "properties": {
         "step": {
           "$ref": "#/$defs/SetupStep",
-          "description": "The first step not yet done."
+          "description": "The first step not yet done. A guided setup follows no order, so there only `done` says anything: that it has finished."
         },
         "spotify_sign_in": {
           "$ref": "#/$defs/SpotifySignIn",
@@ -7113,6 +7323,26 @@
         "spotify_on_screen": {
           "type": "boolean",
           "description": "Whether the touchscreen signs its first person in to Spotify on its own screen, as it reported; left out, it doesn't. At the `spotify` step the phone then asks for their Spotify email and the code Spotify sends them, and leaves both for the touchscreen (depositSpotifyLoginEmail, depositSpotifyLoginCode), rather than going to Spotify itself, which it still can (setupSpotifySignIn)."
+        },
+        "guided": {
+          "type": "boolean",
+          "description": "Whether Claude runs this setup, as the touchscreen reported; left out, it doesn't. The phone then shows what `phone_request` asks for, and not the step."
+        },
+        "done": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/SetupPart"
+          },
+          "description": "In a guided setup, the parts that are done, in any order. One that stops being true drops out. Left out for a setup that isn't guided."
+        },
+        "phone_request": {
+          "$ref": "#/$defs/SetupPhoneRequest",
+          "description": "What the owner's phone is being asked for; left out when nothing is waiting."
+        },
+        "phone_answered": {
+          "$ref": "#/$defs/SetupPhoneRequestId",
+          "description": "The last of the touchscreen's requests that was answered; left out when none has been. What was answered is never here."
         }
       },
       "required": ["step"]
@@ -7150,7 +7380,22 @@
         },
         "finished": {
           "type": "boolean",
-          "description": "Whether it has finished its setup; once true the step is `done` whatever else is reported."
+          "description": "Whether it has finished its setup; once true the step is `done` whatever else is reported. From a guided setup it counts only with every SetupPart done: otherwise nothing is marked finished, and the answer's `done` shows what is missing."
+        },
+        "guided": {
+          "type": "boolean",
+          "description": "Whether Claude runs this setup."
+        },
+        "phone_request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupPhoneRequest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the owner's phone is asked for now, in place of anything it was asked for before; null withdraws it. One that was answered already stays so, however often it is reported."
         }
       }
     },
@@ -7339,6 +7584,56 @@
       },
       "required": ["postcode"]
     },
+    "SetupStops": {
+      "description": "Roughly where a touchscreen being set up is, and the stops near it to offer its owner (getSetupStops).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "area": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "The borough, municipality or county it is in, else its weather's town; null with neither."
+        },
+        "postcode_area": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The outward half of a UK postcode (\"SE17\"), or a Norwegian postcode or a US ZIP code whole."
+        },
+        "stations": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/NearbyStopResult"
+          },
+          "description": "The stations near it, as in SetupPostcodeAnswer."
+        },
+        "bus_stops": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/NearbyStopResult"
+          },
+          "description": "The other stops near it, as in SetupPostcodeAnswer."
+        }
+      },
+      "required": ["area", "postcode_area", "stations", "bus_stops"]
+    },
+    "SetupStopsSave": {
+      "description": "What saveSetupStops takes, the stops its owner uses.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stops": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/DepartureStop"
+          },
+          "description": "Each the `value` of a result getSetupStops answered, in the config's own shape. With none, the touchscreen shows no departures."
+        }
+      },
+      "required": ["stops"]
+    },
     "SetupError": {
       "description": "Why one of the phone wizard's calls was refused (a 409 or 422 of the /device/{device_id}/setup/api routes), as a code the wizard words itself.",
       "type": "object",
@@ -7346,8 +7641,8 @@
       "properties": {
         "error": {
           "type": "string",
-          "enum": ["not_at_step", "invalid", "no_position", "not_a_postcode", "unknown", "unavailable"],
-          "description": "`not_at_step`: the setup isn't at the call's step, and getSetup says where it is. The others are each explained with the route that answers them."
+          "enum": ["not_at_step", "invalid", "no_position", "no_postcode", "not_a_postcode", "unknown", "unavailable"],
+          "description": "`not_at_step`: the setup isn't at the call's step, and getSetup says where it is (a guided one has only skipSetupLocation refused so). The others are each explained with the route that answers them."
         },
         "us": {
           "type": "boolean",
