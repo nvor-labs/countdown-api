@@ -1,5 +1,5 @@
 {
-  "about": "The phone's half of a touchscreen's setup wizard: what the-max-mix's wizard, served by the settings site at /wizard/<release>/, sends and is answered there with the owner's login. `wizard_ready`, `wizard_fetching`, `wizard_failed` and `wizard_none` are what GET and POST /device/{device_id}/setup/wizard answer of the release's bundle. Under /device/{device_id}/setup/api: `spotify_target` and `spotify_waiting` are what POST spotify answers (somewhere to go, and nowhere yet), and `spotify_target_with_email` when the login says the owner's email; `login_email` and `login_code` are what POST spotify/login-email and spotify/login-code take; `soloist_key` is what POST soloist-key takes; `located` is what GET location answers. POST location/near takes and answers what POST /api/postcodes/near does (locate.json's `near_postcodes_request` and `near_postcodes`). `postcode_request` is what POST location/postcode takes, and `london_stops` what it answers: locate.json's `postcode` and its `stops_near`, the stations apart from the bus stops, for the wizard to draw. `new_york_stops` and `los_angeles_stops` are its answers for a New York ZIP code (the subway, and no bus stop) and a Los Angeles one (LA Metro's rail and buses), and `saved_at_once` for a Norwegian postcode with no stop near, which is saved there and then. `save_request` is what POST location/save takes (SE17 2PU, the postcode offered nearest the phone, so with the phone's own position, locate.json's `near_postcodes_request`, and two of London's stops ticked, each its result's `value`), and `saved` what it answers (`postcode_request` was typed, so it has no phone position); `empty` is the body of a POST that says nothing (spotify, location/skip, the wizard's retry); `errors` are the refusals, each with the status it comes with. The broker's tests check its routes' answers against these, and the wizard's tests and fakes answer with them. The store contract's canonical example (countdown-api's countdown_api/fixtures), which every consumer's tests read: change it there.",
+  "about": "The phone's half of a touchscreen's setup wizard: what the-max-mix's wizard, served by the settings site at /wizard/<release>/, sends and is answered there with the owner's login. `wizard_ready`, `wizard_fetching`, `wizard_failed` and `wizard_none` are what GET and POST /device/{device_id}/setup/wizard answer of the release's bundle. Under /device/{device_id}/setup/api: `spotify_target` and `spotify_waiting` are what POST spotify answers (somewhere to go, and nowhere yet), and `spotify_target_with_email` when the login says the owner's email; `login_email` and `login_code` are what POST spotify/login-email and spotify/login-code take; `soloist_key` is what POST soloist-key takes; `located` is what GET location answers. POST location/near takes and answers what POST /api/postcodes/near does (locate.json's `near_postcodes_request` and `near_postcodes`). `postcode_request` is what POST location/postcode takes, and `london_stops` what it answers: locate.json's `postcode` and its `stops_near`, the stations apart from the bus stops, for the wizard to draw. `new_york_stops` and `los_angeles_stops` are its answers for a New York ZIP code (the subway, and no bus stop) and a Los Angeles one (LA Metro's rail and buses), and `saved_at_once` for a Norwegian postcode with no stop near, which is saved there and then. `save_request` is what POST location/save takes (SE17 2PU, the postcode offered nearest the phone, so with the phone's own position, locate.json's `near_postcodes_request`, and two of London's stops ticked, each its result's `value`), and `saved` what it answers (`postcode_request` was typed, so it has no phone position). POST location/position takes the phone's position as location/near does (locate.json's `near_postcodes_request`), and `position_saved` is what it answers; `empty` is the body of a POST that says nothing (spotify, location/skip, the wizard's retry); `errors` are the refusals, each with the status it comes with. The broker's tests check its routes' answers against these, and the wizard's tests and fakes answer with them. The store contract's canonical example (countdown-api's countdown_api/fixtures), which every consumer's tests read: change it there.",
   "device_id": "0a1b2c3d4e5f",
   "empty": {},
   "wizard_ready": {
@@ -269,6 +269,11 @@
     "place": "London",
     "stop_count": 2
   },
+  "position_saved": {
+    "postcode": "SE17 2PU",
+    "place": "London",
+    "stop_count": 0
+  },
   "errors": {
     "not_at_step": {
       "status": 409,
@@ -286,6 +291,12 @@
       "status": 422,
       "body": {
         "error": "no_position"
+      }
+    },
+    "no_postcode": {
+      "status": 422,
+      "body": {
+        "error": "no_postcode"
       }
     },
     "not_a_postcode": {
