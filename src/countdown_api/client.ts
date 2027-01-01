@@ -628,6 +628,46 @@ export function reportSetup(
 }
 
 /**
+ * The stops near a touchscreen being set up, to offer its owner.
+ *
+ * `GET /api/devices/setup/stops`, with the device's token (or, with none, its secret).
+ */
+export function getSetupStops(
+  client: Client,
+  options: RequestOptions = {},
+): Promise<Result<operations["getSetupStops"]["responses"][200]["content"]["application/json"]>> {
+  return request(client, {
+    ...options,
+    method: "GET",
+    path: "/api/devices/setup/stops",
+    secret: true,
+    token: true,
+    json: true,
+  });
+}
+
+/**
+ * Save the stops the owner of a touchscreen being set up uses.
+ *
+ * `PUT /api/devices/setup/stops`, with the device's token (or, with none, its secret).
+ */
+export function saveSetupStops(
+  client: Client,
+  body: operations["saveSetupStops"]["requestBody"]["content"]["application/json"],
+  options: RequestOptions = {},
+): Promise<Result<undefined>> {
+  return request(client, {
+    ...options,
+    method: "PUT",
+    path: "/api/devices/setup/stops",
+    body,
+    secret: true,
+    token: true,
+    json: false,
+  });
+}
+
+/**
  * What the owner's account has linked.
  *
  * `GET /api/devices/account`, with the device's token (or, with none, its secret).
@@ -1207,6 +1247,28 @@ export function findSetupPostcode(
     ...options,
     method: "POST",
     path: `/device/${encodeURIComponent(path.device_id)}/setup/api/location/postcode`,
+    body,
+    secret: false,
+    token: false,
+    json: true,
+  });
+}
+
+/**
+ * Save where the phone is as where the touchscreen is.
+ *
+ * `POST /device/{device_id}/setup/api/location/position`.
+ */
+export function saveSetupPosition(
+  client: Client,
+  path: operations["saveSetupPosition"]["parameters"]["path"],
+  body: operations["saveSetupPosition"]["requestBody"]["content"]["application/json"],
+  options: RequestOptions = {},
+): Promise<Result<operations["saveSetupPosition"]["responses"][200]["content"]["application/json"]>> {
+  return request(client, {
+    ...options,
+    method: "POST",
+    path: `/device/${encodeURIComponent(path.device_id)}/setup/api/location/position`,
     body,
     secret: false,
     token: false,

@@ -382,8 +382,8 @@ class ClaudeRequest(BaseModel):
     """The ``ClaudeRequest`` object.
 
     What sendClaudeMessage takes: the parts of Anthropic's own Messages request that a touchscreen may
-    set. What is in `messages`, `output_config` and `cache_control` is Anthropic's to say, and is passed
-    on as it came.
+    set. What is in `messages`, `tools`, `tool_choice`, `output_config` and `cache_control` is
+    Anthropic's to say, and is passed on as it came.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -397,6 +397,17 @@ class ClaudeRequest(BaseModel):
     system: Annotated[str, Field(max_length=32768)] | None = Field(default=None, description="The system prompt.")
     messages: Annotated[list[dict[str, Any]], Field(min_length=1, max_length=200)] = Field(
         description="The conversation so far, oldest first, as Anthropic's `messages`.",
+    )
+    tools: Annotated[list[dict[str, Any]], Field(max_length=32)] | None = Field(
+        default=None,
+        description=(
+            "The tools the touchscreen runs for Claude, as Anthropic's `tools`. One with a `type` other than `custom` "
+            "is refused: those are Anthropic's own, which cost money, and a touchscreen nobody owns may ask."
+        ),
+    )
+    tool_choice: dict[str, Any] | None = Field(
+        default=None,
+        description="Anthropic's `tool_choice`, for which of them Claude may use.",
     )
     output_config: dict[str, Any] | None = Field(
         default=None,
@@ -2562,10 +2573,12 @@ class SetupError(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    error: Literal["not_at_step", "invalid", "no_position", "not_a_postcode", "unknown", "unavailable"] = Field(
+    error: Literal[
+        "not_at_step", "invalid", "no_position", "no_postcode", "not_a_postcode", "unknown", "unavailable"
+    ] = Field(
         description=(
-            "`not_at_step`: the setup isn't at the call's step, and getSetup says where it is. The others are each "
-            "explained with the route that answers them."
+            "`not_at_step`: the setup isn't at the call's step, and getSetup says where it is (a guided one has only "
+            "skipSetupLocation refused so). The others are each explained with the route that answers them."
         ),
     )
     us: bool | None = Field(
@@ -2580,6 +2593,42 @@ class SetupLocated(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     us: bool = Field(description="True where a postcode is a ZIP code.")
+
+
+SetupPart = Literal["account", "spotify", "soloist_key", "soloist_sign_in", "location", "presence"]
+"""A part of a touchscreen's setup that a guided one has to have done to finish, in whatever order.
+Each is as the step of its name (SetupStep), but `location` can't be skipped.
+"""
+
+
+SetupPhoneRequestId = Annotated[str, Field(pattern="^[0-9a-f]{16}$")]
+"""A request's id (SetupPhoneRequest), 16 hex digits, which the touchscreen makes up anew for each."""
+
+
+class SetupPhoneRequest(BaseModel):
+    """The ``SetupPhoneRequest`` object.
+
+    The one thing the owner's phone is asked for in a guided setup, which it shows and nothing else. A
+    new one takes the place of the one before. It waits until the phone has left what it asks for
+    (depositSpotifyLoginEmail, depositSpotifyLoginCode, or a location saved), the touchscreen withdraws
+    it, or the touchscreen changes hands.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: SetupPhoneRequestId = Field(
+        description="A request's id (SetupPhoneRequest), 16 hex digits, which the touchscreen makes up anew for each.",
+    )
+    kind: Literal["spotify_email", "spotify_email_known", "spotify_code", "location"] = Field(
+        description=(
+            "`spotify_email`: the owner types their Spotify email. `spotify_email_known`: they said on the touchscreen"
+            " that it is the one they signed in with, so the phone leaves that by itself (SetupSpotifyTarget's "
+            "`email`), or asks as for `spotify_email` when the login doesn't say it. `spotify_code`: they type the "
+            "code Spotify sent them. `location`: they share where they are (saveSetupPosition), or type a postcode "
+            "(findSetupPostcode, and where that answers stops, which saves nothing yet, saveSetupLocation with none "
+            "ticked)."
+        ),
+    )
 
 
 class SetupSaved(BaseModel):
@@ -2729,7 +2778,19 @@ class SetupReport(BaseModel):
     )
     finished: bool | None = Field(
         default=None,
-        description="Whether it has finished its setup; once true the step is `done` whatever else is reported.",
+        description=(
+            "Whether it has finished its setup; once true the step is `done` whatever else is reported. From a guided "
+            "setup it counts only with every SetupPart done: otherwise nothing is marked finished, and the answer's "
+            "`done` shows what is missing."
+        ),
+    )
+    guided: bool | None = Field(default=None, description="Whether Claude runs this setup.")
+    phone_request: SetupPhoneRequest | None = Field(
+        default=None,
+        description=(
+            "What the owner's phone is asked for now, in place of anything it was asked for before; null withdraws it."
+            " One that was answered already stays so, however often it is reported."
+        ),
     )
 
 
@@ -2881,6 +2942,69 @@ class SetupStatus(BaseModel):
             " it doesn't. At the `spotify` step the phone then asks for their Spotify email and the code Spotify sends"
             " them, and leaves both for the touchscreen (depositSpotifyLoginEmail, depositSpotifyLoginCode), rather "
             "than going to Spotify itself, which it still can (setupSpotifySignIn)."
+        ),
+    )
+    guided: bool | None = Field(
+        default=None,
+        description=(
+            "Whether Claude runs this setup, as the touchscreen reported; left out, it doesn't. The phone then shows "
+            "what `phone_request` asks for, and not the step."
+        ),
+    )
+    done: list[SetupPart] | None = Field(
+        default=None,
+        description=(
+            "In a guided setup, the parts that are done, in any order. One that stops being true drops out. Left out "
+            "for a setup that isn't guided."
+        ),
+    )
+    phone_request: SetupPhoneRequest | None = Field(
+        default=None,
+        description=(
+            "The one thing the owner's phone is asked for in a guided setup, which it shows and nothing else. A new "
+            "one takes the place of the one before. It waits until the phone has left what it asks for "
+            "(depositSpotifyLoginEmail, depositSpotifyLoginCode, or a location saved), the touchscreen withdraws it, "
+            "or the touchscreen changes hands."
+        ),
+    )
+    phone_answered: SetupPhoneRequestId | None = Field(
+        default=None,
+        description="A request's id (SetupPhoneRequest), 16 hex digits, which the touchscreen makes up anew for each.",
+    )
+
+
+class SetupStops(BaseModel):
+    """The ``SetupStops`` object.
+
+    Roughly where a touchscreen being set up is, and the stops near it to offer its owner
+    (getSetupStops).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    area: Annotated[str, Field(min_length=1)] | None = Field(
+        description="The borough, municipality or county it is in, else the town its weather is for; null with neither.",
+    )
+    postcode_area: Annotated[str, Field(min_length=1)] = Field(
+        description='The outward half of a UK postcode ("SE17"), or a Norwegian postcode or a US ZIP code whole.',
+    )
+    stations: Annotated[list[NearbyStopResult], Field(max_length=5)] = Field(
+        description="The stations near it, as in SetupPostcodeAnswer.",
+    )
+    bus_stops: Annotated[list[NearbyStopResult], Field(max_length=5)] = Field(
+        description="The other stops near it, as in SetupPostcodeAnswer.",
+    )
+
+
+class SetupStopsSave(BaseModel):
+    """What saveSetupStops takes, the stops its owner uses."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    stops: Annotated[list[DepartureStop], Field(max_length=10)] = Field(
+        description=(
+            "Each the `value` of a result getSetupStops answered, in the config's own shape. With none, the "
+            "touchscreen shows no departures."
         ),
     )
 
