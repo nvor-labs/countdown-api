@@ -8,7 +8,7 @@ go 1.26.0
 
 tool github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
 
-require github.com/oapi-codegen/runtime v1.11.0
+require github.com/oapi-codegen/runtime v1.11.1
 
 require (
 	github.com/apapsch/go-jsonmerge/v2 v2.0.0 // indirect
